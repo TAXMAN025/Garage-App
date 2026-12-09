@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet, Button, Text } from '../../components/ui';
 import { shadow, useTheme } from '../../theme';
 import { DevRoleSwitch } from '../auth/components/DevRoleSwitch';
+import { JobStatusJumper } from './JobStatusJumper';
 
 /**
  * Floating DEV button on every screen (debug builds only): switch mock role,
@@ -43,6 +44,7 @@ export function DevMenu() {
       </Pressable>
       <BottomSheet visible={open} onClose={() => setOpen(false)} title="Developer menu">
         <DevRoleSwitch onDone={() => setOpen(false)} />
+        <JobStatusJumper />
         <Button
           testID="dev-open-directory"
           label="All screens"

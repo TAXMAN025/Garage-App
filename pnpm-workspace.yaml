@@ -10,3 +10,6 @@ onlyBuiltDependencies:
   - esbuild
   - sharp
   - unrs-resolver
+patchedDependencies:
+  react-native-image-picker@8.3.0: patches/react-native-image-picker@8.3.0.patch
+  react-native-maps@1.29.11: patches/react-native-maps@1.29.11.patch

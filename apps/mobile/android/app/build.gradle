@@ -87,6 +87,8 @@ android {
     defaultConfig {
         applicationId "com.garage.app"
         resValue "string", "build_config_package", "com.garage.app"
+        // Google Maps key from apps/mobile/.env (react-native-config). Empty = grey map tiles.
+        manifestPlaceholders = [googleMapsApiKey: project.env.get("GOOGLE_MAPS_API_KEY") ?: ""]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1

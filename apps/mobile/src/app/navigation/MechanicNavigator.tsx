@@ -1,7 +1,10 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { BriefcaseBusiness, House, UserRound, Wallet } from 'lucide-react-native';
+import { HelpScreen } from '../../features/shared/help/screens/HelpScreen';
+import { NotificationsScreen } from '../../features/shared/notifications/screens/NotificationsScreen';
 import { makeProfileScreen } from '../../features/shared/profile/screens/ProfileScreen';
+import { EditProfileScreen } from '../../features/shared/settings/screens/EditProfileScreen';
 import { buildScreens } from './buildScreens';
 import { mechanicScreens, mechanicTabs } from './registry';
 import type { MechanicStackParamList, MechanicTabParamList } from './types';
@@ -28,7 +31,11 @@ const tabs = buildScreens(mechanicTabs, {
     ],
   }),
 });
-const screens = buildScreens(mechanicScreens);
+const screens = buildScreens(mechanicScreens, {
+  Notifications: NotificationsScreen,
+  Help: HelpScreen,
+  EditProfile: EditProfileScreen,
+});
 
 function MechanicTabs() {
   return (

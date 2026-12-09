@@ -1,3 +1,5 @@
+import { useMockSettings } from './devSettings';
+
 /** Fake network latency so loading states are visible. Tests set it to 0. */
 let MOCK_LATENCY_MS = 600;
 
@@ -9,6 +11,9 @@ export function setMockLatency(ms: number): void {
 const clone = <T>(data: T): T => JSON.parse(JSON.stringify(data)) as T;
 
 export function mockResponse<T>(data: T, ms: number = MOCK_LATENCY_MS): Promise<T> {
+  const { failRequests, emptyLists } = useMockSettings.getState();
+  if (failRequests) return mockFailure('Could not reach Garage. Check your connection.', ms);
+  if (emptyLists && Array.isArray(data)) data = [] as T;
   return new Promise((resolve) => setTimeout(() => resolve(clone(data)), ms));
 }
 

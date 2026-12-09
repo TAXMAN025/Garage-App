@@ -1,5 +1,5 @@
 import type { SavedAddress } from '@garage/shared-types';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { addresses, mockResponse } from '../../../mocks';
 import { fromSource } from '../../../services/dataSource';
 import { http } from '../../../services/http';
@@ -13,5 +13,18 @@ export function useAddresses() {
         mock: () => mockResponse(addresses),
         api: () => http.get('/customer/addresses'),
       }),
+  });
+}
+
+export function useAddAddress() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: Omit<SavedAddress, 'id'>) =>
+      fromSource<SavedAddress>({
+        mock: () => mockResponse({ ...input, id: `addr-${Date.now()}` }),
+        api: () => http.post('/customer/addresses', input),
+      }),
+    onSuccess: (created) =>
+      qc.setQueryData<SavedAddress[]>(queryKeys.addresses, (list = []) => [...list, created]),
   });
 }

@@ -17,6 +17,8 @@ export default [
     },
     rules: {
       'react/prop-types': 'off',
+      // HTML-entity rule; RN <Text> renders apostrophes literally.
+      'react/no-unescaped-entities': 'off',
     },
   },
 ];

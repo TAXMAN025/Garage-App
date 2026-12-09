@@ -1,0 +1,12 @@
+diff --git a/android/src/main/jni/CMakeLists.txt b/android/src/main/jni/CMakeLists.txt
+index ddb85f556261701a560e009ebe2a6f8f6b91e52d..22ddb5029a7cf7959feed1723b3cf5f8b78af484 100644
+--- a/android/src/main/jni/CMakeLists.txt
++++ b/android/src/main/jni/CMakeLists.txt
+@@ -26,3 +26,7 @@ target_link_libraries(
+ )
+ 
+ target_compile_reactnative_options(react_codegen_RNMapsSpecs PRIVATE)
++
++# Garage patch: this pre-generated spec calls an fbjni overload that RN 0.89 deprecates,
++# and RN compiles with -Werror. Keep the warning, drop the error, until upstream regenerates.
++target_compile_options(react_codegen_RNMapsSpecs PRIVATE -Wno-error=deprecated-declarations)

@@ -56,3 +56,20 @@ export type OtpChannel = (typeof OtpChannel)[keyof typeof OtpChannel];
 
 /** Money is always integer paise. Format only at display time (en-IN, ₹). */
 export type Paise = number;
+
+const jobStatusLabels: Record<JobStatus, string> = {
+  searching: 'Booked, finding a mechanic',
+  no_mechanic: 'No mechanic available',
+  accepted: 'Mechanic assigned',
+  arrived: 'Mechanic arrived',
+  in_diagnosis: 'Job started, diagnosing',
+  quote_pending: 'Revised quote sent',
+  in_progress: 'Quote approved, work started',
+  completed: 'Work completed',
+  paid: 'Paid',
+  cancelled: 'Cancelled',
+  escalated: 'Escalated to towing',
+};
+
+/** Human label for a status change, for timelines. */
+export const jobStatusLabel = (status: JobStatus): string => jobStatusLabels[status];
