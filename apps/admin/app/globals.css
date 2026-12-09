@@ -1,0 +1,10 @@
+@import 'tailwindcss';
+/* Palette, type scale, spacing and radii come from @garage/ui-tokens via this config. */
+@config '../tailwind.config.mts';
+
+@layer base {
+  body {
+    background-color: var(--g-bgScreen);
+    color: var(--g-textPrimary);
+  }
+}

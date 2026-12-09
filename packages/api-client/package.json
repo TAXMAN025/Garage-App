@@ -1,0 +1,35 @@
+{
+  "name": "@garage/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed fetch client and socket event names",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "react-native": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "react-native": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "echo \"no tests yet\""
+  },
+  "dependencies": {
+    "@garage/shared-types": "workspace:*"
+  },
+  "devDependencies": {
+    "@garage/config": "workspace:*",
+    "eslint": "^9.39.0",
+    "typescript": "~6.0.3"
+  }
+}

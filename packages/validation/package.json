@@ -1,0 +1,36 @@
+{
+  "name": "@garage/validation",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Zod schemas shared by mobile, admin and api",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "react-native": "./src/index.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "react-native": "./src/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "echo \"no tests yet\""
+  },
+  "dependencies": {
+    "@garage/shared-types": "workspace:*",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@garage/config": "workspace:*",
+    "eslint": "^9.39.0",
+    "typescript": "~6.0.3"
+  }
+}

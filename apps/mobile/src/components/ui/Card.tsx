@@ -1,0 +1,46 @@
+import { layout, radius } from '@garage/ui-tokens';
+import type { ReactNode } from 'react';
+import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { shadow, useTheme } from '../../theme';
+
+export interface CardProps {
+  children: ReactNode;
+  /** `tint` = blue-100 info surface; `selected` = chosen option. */
+  variant?: 'default' | 'tint' | 'selected';
+  onPress?: () => void;
+  style?: ViewStyle;
+  testID?: string;
+}
+
+export function Card({ children, variant = 'default', onPress, style, testID }: CardProps) {
+  const { colors } = useTheme();
+  const surface: ViewStyle =
+    variant === 'tint'
+      ? { backgroundColor: colors.bgTint }
+      : variant === 'selected'
+        ? { backgroundColor: colors.selected, borderColor: colors.primary, borderWidth: 1.5 }
+        : { backgroundColor: colors.bgCard, ...shadow('card', colors.shadow) };
+
+  if (!onPress) {
+    return (
+      <View testID={testID} style={[styles.base, surface, style]}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.base, surface, pressed && styles.pressed, style]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  base: { borderRadius: radius.md, padding: layout.cardPadding },
+  pressed: { opacity: 0.85 },
+});
