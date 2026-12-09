@@ -23,10 +23,12 @@ export function ProfileSetupScreen() {
       next.phone = 'Enter a valid 10-digit number';
     setErrors(next);
     if (Object.keys(next).length) return;
-    // Mock signup: a new customer, or a new mechanic who still needs KYC.
-    const base =
-      pendingRole === UserRole.Mechanic ? mockAccounts.mechanicPending : mockAccounts.customer;
-    signIn({ ...base, name: name.trim() });
+    // Mock signup: a new customer, or a new mechanic who hasn't started KYC yet.
+    if (pendingRole === UserRole.Mechanic) {
+      signIn({ ...mockAccounts.mechanicPending, kycStatus: 'pending', name: name.trim() });
+    } else {
+      signIn({ ...mockAccounts.customer, name: name.trim() });
+    }
   };
 
   return (

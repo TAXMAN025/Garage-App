@@ -1,6 +1,6 @@
 import { layout, radius } from '@garage/ui-tokens';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { shadow, useTheme } from '../../theme';
 
 export interface CardProps {
@@ -8,7 +8,7 @@ export interface CardProps {
   /** `tint` = blue-100 info surface; `selected` = chosen option. */
   variant?: 'default' | 'tint' | 'selected';
   onPress?: () => void;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 

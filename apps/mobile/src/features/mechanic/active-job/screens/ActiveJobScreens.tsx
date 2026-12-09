@@ -1,0 +1,575 @@
+import { formatPaise, JobStatus } from '@garage/shared-types';
+import { radius, space } from '@garage/ui-tokens';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  Banknote,
+  Camera,
+  CircleCheck,
+  Hourglass,
+  ImagePlus,
+  Navigation,
+  Phone,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react-native';
+import { useState } from 'react';
+import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
+import type { MechanicStackParamList } from '../../../../app/navigation/types';
+import { JobMap } from '../../../../components/JobMap';
+import { MoneyRow } from '../../../../components/MoneyRow';
+import { PulseRing } from '../../../../components/PulseRing';
+import {
+  Button,
+  Card,
+  Divider,
+  IconButton,
+  Input,
+  OtpInput,
+  Screen,
+  Skeleton,
+  StatusPill,
+  Text,
+  useToast,
+} from '../../../../components/ui';
+import { jobsByStatus, useJobSimulator, useMockSettings } from '../../../../mocks';
+import { queryKeys } from '../../../../services/queryKeys';
+import { useTheme } from '../../../../theme';
+import { formatPlate } from '../../../customer/vehicles/labels';
+import { buildQuote, type PartLine, rupeesInputToPaise, useQuoteDraft } from '../quoteDraft';
+import { advanceJob, useFollowMechanicJob } from '../useMechanicJob';
+
+type Nav = NativeStackNavigationProp<MechanicStackParamList>;
+
+function JobHeader() {
+  const { data: job } = useFollowMechanicJob();
+  if (!job) return <Skeleton height={72} radius={12} />;
+  return (
+    <Card style={styles.header}>
+      <View style={styles.row}>
+        <StatusPill status={job.status} />
+        <Text variant="caption" color="secondary">
+          {job.code}
+        </Text>
+      </View>
+      <Text variant="h3">{job.service.name}</Text>
+      <Text color="secondary">
+        {job.vehicle.brand} {job.vehicle.model} · {formatPlate(job.vehicle.plateNumber)}
+      </Text>
+    </Card>
+  );
+}
+
+async function pickPhotos(source: 'camera' | 'library', limit: number) {
+  const opts = {
+    mediaType: 'photo' as const,
+    quality: 0.7 as const,
+    maxWidth: 1600,
+    maxHeight: 1600,
+    selectionLimit: limit,
+  };
+  const res = source === 'camera' ? await launchCamera(opts) : await launchImageLibrary(opts);
+  return (res.assets ?? []).flatMap((a) => (a.uri ? [{ uri: a.uri }] : []));
+}
+
+function PhotoStrip({
+  photos,
+  onChange,
+  max = 4,
+}: {
+  photos: { uri: string }[];
+  onChange: (p: { uri: string }[]) => void;
+  max?: number;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.photos}>
+      {photos.map((p) => (
+        <View key={p.uri}>
+          <Image
+            source={{ uri: p.uri }}
+            style={[styles.photo, { backgroundColor: colors.skeleton }]}
+            accessibilityLabel="Job photo"
+          />
+          <Pressable
+            accessibilityLabel="Remove photo"
+            onPress={() => onChange(photos.filter((x) => x.uri !== p.uri))}
+            style={[styles.remove, { backgroundColor: colors.overlay }]}
+          >
+            <X size={14} color={colors.textOnPrimary} />
+          </Pressable>
+        </View>
+      ))}
+      {photos.length < max ? (
+        <>
+          <IconButton
+            icon={Camera}
+            label="Take a photo"
+            onPress={async () =>
+              onChange([...photos, ...(await pickPhotos('camera', 1))].slice(0, max))
+            }
+          />
+          <IconButton
+            icon={ImagePlus}
+            label="Choose from gallery"
+            onPress={async () =>
+              onChange(
+                [...photos, ...(await pickPhotos('library', max - photos.length))].slice(0, max),
+              )
+            }
+          />
+        </>
+      ) : null}
+    </View>
+  );
+}
+
+// ── Navigate to customer ─────────────────────────────────────────────────────
+export function JobNavigateScreen() {
+  const { data: job } = useFollowMechanicJob();
+  const openMaps = () => {
+    if (!job) return;
+    const { lat, lng } = job.pickup.location;
+    void Linking.openURL(
+      `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`,
+    );
+  };
+  return (
+    <Screen
+      testID="screen-JobNavigate"
+      footer={
+        <Button
+          testID="job-arrived"
+          label="I've arrived"
+          onPress={() => advanceJob(JobStatus.Arrived)}
+          disabled={!job}
+        />
+      }
+    >
+      <JobHeader />
+      {job ? (
+        <JobMap
+          pickup={job.pickup.location}
+          mechanic={{ lat: job.pickup.location.lat + 0.012, lng: job.pickup.location.lng + 0.008 }}
+          height={260}
+        />
+      ) : null}
+      <Text variant="bodyStrong">{job?.pickup.address}</Text>
+      {job?.issueText ? <Text color="secondary">“{job.issueText}”</Text> : null}
+      <View style={styles.row}>
+        <Button
+          label="Open in Google Maps"
+          icon={Navigation}
+          block={false}
+          onPress={openMaps}
+          style={styles.flex}
+        />
+        <Button
+          label="Call"
+          icon={Phone}
+          variant="secondary"
+          block={false}
+          onPress={() =>
+            job && void Linking.openURL(`tel:${job.customer.maskedPhone.replace(/\s/g, '')}`)
+          }
+        />
+      </View>
+      <Text variant="caption" color="secondary">
+        Calls are masked: the customer sees a Garage number, not yours.
+      </Text>
+    </Screen>
+  );
+}
+
+// ── Arrived: enter customer's start code ─────────────────────────────────────
+export function JobArrivedScreen() {
+  const [code, setCode] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const verify = (value: string) => {
+    // Mock check against the customer's code; the API compares hashes (start_otp_hash).
+    if (value !== jobsByStatus.accepted.startOtp) {
+      setError('That code is wrong. Ask the customer to check their app.');
+      setCode('');
+      return;
+    }
+    advanceJob(JobStatus.InDiagnosis);
+  };
+  return (
+    <Screen
+      testID="screen-JobArrived"
+      footer={
+        <Button
+          testID="job-start"
+          label="Start job"
+          disabled={code.length < 4}
+          onPress={() => verify(code)}
+        />
+      }
+    >
+      <JobHeader />
+      <Text variant="h2">Ask for the 4-digit start code</Text>
+      <Text color="secondary">
+        The customer sees it in their app. It confirms you reached them and starts the job.
+      </Text>
+      <OtpInput
+        testID="start-code-input"
+        length={4}
+        value={code}
+        onChange={(v) => {
+          setCode(v);
+          setError(null);
+        }}
+        onComplete={verify}
+        error={error ?? undefined}
+        autoFocus
+      />
+    </Screen>
+  );
+}
+
+// ── Diagnosis ────────────────────────────────────────────────────────────────
+export function JobDiagnosisScreen() {
+  const navigation = useNavigation<Nav>();
+  const { data: job } = useFollowMechanicJob();
+  const { notes, photos, update } = useQuoteDraft();
+  return (
+    <Screen
+      testID="screen-JobDiagnosis"
+      footer={
+        <Button
+          testID="job-build-quote"
+          label="Build quote"
+          disabled={notes.trim().length < 5}
+          onPress={() => job && navigation.navigate('JobBuildQuote', { jobId: job.id })}
+        />
+      }
+    >
+      <JobHeader />
+      <Input
+        testID="diagnosis-notes"
+        label="What's wrong?"
+        placeholder="Tube torn near the valve; patch won't hold."
+        value={notes}
+        onChangeText={(t) => update({ notes: t })}
+        multiline
+        maxLength={500}
+      />
+      <Text variant="bodyStrong">Photos of the problem</Text>
+      <PhotoStrip photos={photos} onChange={(p) => update({ photos: p })} />
+      <Text variant="caption" color="secondary">
+        The customer sees your notes and photos with the quote.
+      </Text>
+    </Screen>
+  );
+}
+
+// ── Build quote ──────────────────────────────────────────────────────────────
+export function JobBuildQuoteScreen() {
+  const { data: job } = useFollowMechanicJob();
+  const { notes, labour, parts, update } = useQuoteDraft();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [labourInput, setLabourInput] = useState(labour ? String(labour / 100) : '');
+  const [part, setPart] = useState({ description: '', qty: '1', price: '' });
+  // Mock visit fee; the API takes it from the job's price snapshot.
+  const visitFee = 19900;
+
+  const addPart = () => {
+    const unitPrice = rupeesInputToPaise(part.price);
+    const quantity = Math.max(1, parseInt(part.qty, 10) || 1);
+    if (!part.description.trim() || unitPrice == null || unitPrice <= 0)
+      return toast.show('Add a part name and price', 'warning');
+    const line: PartLine = {
+      id: `part-${Date.now()}`,
+      description: part.description.trim(),
+      quantity,
+      unitPrice,
+    };
+    update({ parts: [...parts, line] });
+    setPart({ description: '', qty: '1', price: '' });
+  };
+
+  const labourPaise = rupeesInputToPaise(labourInput) ?? 0;
+  const quote = buildQuote(job?.id ?? '', visitFee, labourPaise, parts, notes);
+
+  const send = () => {
+    if (!job) return;
+    update({ labour: labourPaise });
+    // Mock: POST /v1/mechanic/jobs/:id/quotes → status quote_pending, previous quote superseded.
+    qc.setQueryData(queryKeys.quote(job.id), quote);
+    advanceJob(JobStatus.QuotePending);
+    toast.show('Quote sent to customer', 'success');
+  };
+
+  return (
+    <Screen
+      testID="screen-JobBuildQuote"
+      footer={
+        <Button
+          testID="quote-send"
+          label={`Send quote · ${formatPaise(quote.total)}`}
+          onPress={send}
+          disabled={!job}
+        />
+      }
+    >
+      <Text variant="h2">Quote</Text>
+      <Card style={styles.lines}>
+        <MoneyRow label="Visit fee" amount={visitFee} />
+        <Input
+          testID="quote-labour"
+          label="Labour (₹)"
+          keyboardType="decimal-pad"
+          value={labourInput}
+          onChangeText={setLabourInput}
+          placeholder="150"
+        />
+        {parts.map((p) => (
+          <View key={p.id} style={styles.row}>
+            <View style={styles.flex}>
+              <MoneyRow
+                label={p.quantity > 1 ? `${p.description} × ${p.quantity}` : p.description}
+                amount={p.unitPrice * p.quantity}
+              />
+            </View>
+            <IconButton
+              icon={Trash2}
+              label={`Remove ${p.description}`}
+              onPress={() => update({ parts: parts.filter((x) => x.id !== p.id) })}
+            />
+          </View>
+        ))}
+        <Divider />
+        <View style={styles.row}>
+          <Text variant="bodyStrong" style={styles.flex}>
+            Total
+          </Text>
+          <Text variant="display" tabular testID="quote-builder-total">
+            {formatPaise(quote.total)}
+          </Text>
+        </View>
+      </Card>
+      <Text variant="h3">Add a part</Text>
+      <Input
+        testID="part-name"
+        label="Part"
+        placeholder="Tube 90/100-10"
+        value={part.description}
+        onChangeText={(t) => setPart({ ...part, description: t })}
+      />
+      <View style={styles.row}>
+        <View style={styles.flex}>
+          <Input
+            testID="part-qty"
+            label="Qty"
+            keyboardType="number-pad"
+            value={part.qty}
+            onChangeText={(t) => setPart({ ...part, qty: t.replace(/\D/g, '') })}
+          />
+        </View>
+        <View style={styles.flex2}>
+          <Input
+            testID="part-price"
+            label="Price each (₹)"
+            keyboardType="decimal-pad"
+            value={part.price}
+            onChangeText={(t) => setPart({ ...part, price: t })}
+          />
+        </View>
+      </View>
+      <Button
+        testID="part-add"
+        label="Add part"
+        icon={Plus}
+        variant="secondary"
+        onPress={addPart}
+      />
+    </Screen>
+  );
+}
+
+// ── Waiting for approval ─────────────────────────────────────────────────────
+export function JobAwaitingApprovalScreen() {
+  const { colors } = useTheme();
+  const autoSimulate = useMockSettings((s) => s.autoSimulate);
+  const setStatus = useJobSimulator((s) => s.setStatus);
+  useFollowMechanicJob();
+  return (
+    <Screen testID="screen-JobAwaitingApproval">
+      <JobHeader />
+      <PulseRing>
+        <Hourglass size={36} color={colors.textOnPrimary} />
+      </PulseRing>
+      <Text variant="h2" align="center">
+        Waiting for the customer
+      </Text>
+      <Text color="secondary" align="center">
+        Don't start extra work until they approve. If they reject, you can revise the quote or close
+        with the visit fee.
+      </Text>
+      {__DEV__ && !autoSimulate ? (
+        <Button
+          label="(dev) Customer approves"
+          variant="ghost"
+          onPress={() => setStatus(JobStatus.InProgress)}
+        />
+      ) : null}
+    </Screen>
+  );
+}
+
+// ── In progress ──────────────────────────────────────────────────────────────
+export function JobInProgressScreen() {
+  const [photos, setPhotos] = useState<{ uri: string }[]>([]);
+  const { data: job } = useFollowMechanicJob();
+  return (
+    <Screen
+      testID="screen-JobInProgress"
+      footer={
+        <Button
+          testID="job-complete"
+          label="Mark work complete"
+          onPress={() => advanceJob(JobStatus.Completed)}
+        />
+      }
+    >
+      <JobHeader />
+      <Card variant="tint">
+        <Text>Approved quote</Text>
+        <Text variant="h1" tabular>
+          {job?.finalAmount ? formatPaise(job.finalAmount) : '—'}
+        </Text>
+      </Card>
+      <Text variant="bodyStrong">Completion photos (optional)</Text>
+      <PhotoStrip photos={photos} onChange={setPhotos} />
+    </Screen>
+  );
+}
+
+// ── Complete: summary ────────────────────────────────────────────────────────
+export function JobCompleteScreen() {
+  const navigation = useNavigation<Nav>();
+  const { data: job } = useFollowMechanicJob();
+  const { colors } = useTheme();
+  const commission = job?.finalAmount ? Math.round(job.finalAmount * 0.15) : 0;
+  return (
+    <Screen
+      testID="screen-JobComplete"
+      footer={
+        <Button
+          testID="job-collect"
+          label="Collect payment"
+          onPress={() => job && navigation.replace('JobCollectPayment', { jobId: job.id })}
+        />
+      }
+    >
+      <View style={styles.hero}>
+        <CircleCheck size={56} color={colors.success} />
+        <Text variant="h1">Job complete</Text>
+      </View>
+      {job?.finalAmount ? (
+        <Card style={styles.lines}>
+          <MoneyRow label="Customer pays" amount={job.finalAmount} />
+          <MoneyRow label="Garage commission (15%)" amount={commission} negative />
+          <Divider />
+          <MoneyRow label="You earn" amount={job.finalAmount - commission} strong />
+        </Card>
+      ) : null}
+    </Screen>
+  );
+}
+
+// ── Collect payment ──────────────────────────────────────────────────────────
+export function JobCollectPaymentScreen() {
+  const navigation = useNavigation<Nav>();
+  const { data: job } = useFollowMechanicJob();
+  const reset = useQuoteDraft((s) => s.reset);
+  const setStatus = useJobSimulator((s) => s.setStatus);
+  const toast = useToast();
+  const { colors } = useTheme();
+  const paid = job?.status === JobStatus.Paid;
+
+  const done = () => {
+    reset();
+    setStatus(null);
+    navigation.popToTop();
+  };
+
+  return (
+    <Screen
+      testID="screen-JobCollectPayment"
+      footer={
+        paid ? (
+          <Button testID="job-done" label="Done" onPress={done} />
+        ) : (
+          <>
+            <Button
+              testID="job-cash-received"
+              label={`Cash received${job?.finalAmount ? ` · ${formatPaise(job.finalAmount)}` : ''}`}
+              icon={Banknote}
+              onPress={() => {
+                // Mock: POST /v1/mechanic/jobs/:id/cash-confirm → payment cash_confirmed, commission owed.
+                advanceJob(JobStatus.Paid);
+                toast.show('Cash payment recorded', 'success');
+              }}
+            />
+            <Button
+              label="Customer will pay online"
+              variant="secondary"
+              onPress={() => toast.show('Waiting for the payment confirmation…')}
+            />
+          </>
+        )
+      }
+    >
+      <View style={styles.hero}>
+        {paid ? (
+          <CircleCheck size={56} color={colors.success} />
+        ) : (
+          <Banknote size={56} color={colors.primary} />
+        )}
+        <Text variant="h1">{paid ? 'Payment received' : 'Collect payment'}</Text>
+        {job?.finalAmount ? (
+          <Text variant="display" tabular testID="collect-amount">
+            {formatPaise(job.finalAmount)}
+          </Text>
+        ) : null}
+        {!paid ? (
+          <Text color="secondary" align="center">
+            Online payments confirm automatically. For cash, tap below once you have it; the
+            commission is adjusted in your next payout.
+          </Text>
+        ) : null}
+      </View>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  flex2: { flex: 2 },
+  header: { gap: space[1] },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    justifyContent: 'space-between',
+  },
+  lines: { gap: space[3] },
+  hero: { alignItems: 'center', gap: space[2], paddingVertical: space[4] },
+  photos: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' },
+  photo: { width: 72, height: 72, borderRadius: radius.sm },
+  remove: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

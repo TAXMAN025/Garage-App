@@ -1,6 +1,13 @@
 import { componentSize, iconSize, radius, space } from '@garage/ui-tokens';
 import type { LucideIcon } from 'lucide-react-native';
-import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  View,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { useTheme } from '../../theme';
 import { Text, type TextColor } from './Text';
 
@@ -15,7 +22,7 @@ export interface ButtonProps {
   icon?: LucideIcon;
   /** Stretch to the container width (default true). */
   block?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   testID?: string;
 }
 

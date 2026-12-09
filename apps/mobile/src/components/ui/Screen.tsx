@@ -1,13 +1,7 @@
 import { layout, space } from '@garage/ui-tokens';
 import { HeaderHeightContext } from '@react-navigation/elements';
 import { type ReactNode, useContext } from 'react';
-import {
-  KeyboardAvoidingView,
-  ScrollView,
-  StyleSheet,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
 

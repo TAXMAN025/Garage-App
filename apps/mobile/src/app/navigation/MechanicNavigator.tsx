@@ -1,10 +1,30 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { BriefcaseBusiness, House, UserRound, Wallet } from 'lucide-react-native';
+import type { ComponentType } from 'react';
+import { JobDetailScreen } from '../../features/customer/history/screens/JobDetailScreen';
+import {
+  JobArrivedScreen,
+  JobAwaitingApprovalScreen,
+  JobBuildQuoteScreen,
+  JobCollectPaymentScreen,
+  JobCompleteScreen,
+  JobDiagnosisScreen,
+  JobInProgressScreen,
+  JobNavigateScreen,
+} from '../../features/mechanic/active-job/screens/ActiveJobScreens';
+import { EarningsScreen } from '../../features/mechanic/earnings/screens/EarningsScreen';
+import { PayoutsScreen } from '../../features/mechanic/earnings/screens/PayoutsScreen';
+import { MechanicJobsScreen } from '../../features/mechanic/history/screens/MechanicJobsScreen';
+import { MechanicHomeScreen } from '../../features/mechanic/home/screens/MechanicHomeScreen';
+import { IncomingOfferScreen } from '../../features/mechanic/job-requests/screens/IncomingOfferScreen';
+import { DocumentStatusScreen } from '../../features/mechanic/profile/screens/DocumentStatusScreen';
+import { MechanicProfileScreen } from '../../features/mechanic/profile/screens/MechanicProfileScreen';
+import { RatingsScreen } from '../../features/mechanic/ratings/screens/RatingsScreen';
 import { HelpScreen } from '../../features/shared/help/screens/HelpScreen';
 import { NotificationsScreen } from '../../features/shared/notifications/screens/NotificationsScreen';
-import { makeProfileScreen } from '../../features/shared/profile/screens/ProfileScreen';
 import { EditProfileScreen } from '../../features/shared/settings/screens/EditProfileScreen';
+import { SettingsScreen } from '../../features/shared/settings/screens/SettingsScreen';
 import { buildScreens } from './buildScreens';
 import { mechanicScreens, mechanicTabs } from './registry';
 import type { MechanicStackParamList, MechanicTabParamList } from './types';
@@ -20,26 +40,47 @@ const tabIcons = {
 };
 
 const tabs = buildScreens(mechanicTabs, {
-  MechanicProfile: makeProfileScreen('MechanicProfile', {
-    ...mechanicTabs.MechanicProfile,
-    links: [
-      { label: 'Edit profile', to: 'EditProfile' },
-      { label: 'Ratings', to: 'Ratings' },
-      { label: 'Documents', to: 'DocumentStatus' },
-      { label: 'Payouts', to: 'Payouts' },
-      { label: 'Help & support', to: 'Help' },
-    ],
-  }),
+  MechanicHome: MechanicHomeScreen,
+  MechanicJobs: MechanicJobsScreen,
+  MechanicEarnings: EarningsScreen,
+  MechanicProfile: MechanicProfileScreen,
 });
-const screens = buildScreens(mechanicScreens, {
+
+const real: Partial<Record<keyof MechanicStackParamList, ComponentType>> = {
+  IncomingOffer: IncomingOfferScreen,
+  JobNavigate: JobNavigateScreen,
+  JobArrived: JobArrivedScreen,
+  JobDiagnosis: JobDiagnosisScreen,
+  JobBuildQuote: JobBuildQuoteScreen,
+  JobAwaitingApproval: JobAwaitingApprovalScreen,
+  JobInProgress: JobInProgressScreen,
+  JobComplete: JobCompleteScreen,
+  JobCollectPayment: JobCollectPaymentScreen,
+  // Same timeline view as the customer's; route params are identical ({ jobId }).
+  MechanicJobDetail: JobDetailScreen,
+  Payouts: PayoutsScreen,
+  Ratings: RatingsScreen,
+  DocumentStatus: DocumentStatusScreen,
   Notifications: NotificationsScreen,
-  Help: HelpScreen,
   EditProfile: EditProfileScreen,
-});
+  Settings: SettingsScreen,
+  Help: HelpScreen,
+};
+const screens = buildScreens(mechanicScreens, real as Record<string, ComponentType>);
+
+/** Active-job screens advance by status; no swiping back out of them. */
+const noBack = new Set([
+  'JobNavigate',
+  'JobArrived',
+  'JobAwaitingApproval',
+  'JobInProgress',
+  'JobComplete',
+  'JobCollectPayment',
+]);
 
 function MechanicTabs() {
   return (
-    <Tab.Navigator>
+    <Tab.Navigator screenOptions={{ headerShown: false }}>
       {tabs.map((s) => {
         const Icon = tabIcons[s.name as keyof typeof tabIcons];
         return (
@@ -61,7 +102,7 @@ function MechanicTabs() {
 /** Only mounted for mechanics with approved KYC (see selectAppStack). */
 export function MechanicNavigator() {
   return (
-    <Stack.Navigator>
+    <Stack.Navigator screenOptions={{ headerShadowVisible: false }}>
       <Stack.Screen name="MechanicTabs" component={MechanicTabs} options={{ headerShown: false }} />
       {screens.map((s) => (
         <Stack.Screen
@@ -72,6 +113,8 @@ export function MechanicNavigator() {
             title: s.title,
             presentation: s.presentation,
             headerShown: s.presentation !== 'fullScreenModal',
+            headerBackVisible: !noBack.has(s.name),
+            gestureEnabled: !noBack.has(s.name),
           }}
         />
       ))}

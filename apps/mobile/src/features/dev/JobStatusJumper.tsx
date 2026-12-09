@@ -10,7 +10,7 @@ import { useTheme } from '../../theme';
 export function JobStatusJumper() {
   const status = useJobSimulator((s) => s.status);
   const setStatus = useJobSimulator((s) => s.setStatus);
-  const { failRequests, emptyLists, set } = useMockSettings();
+  const { failRequests, emptyLists, autoSimulate, set } = useMockSettings();
   const qc = useQueryClient();
   const { colors } = useTheme();
 
@@ -52,6 +52,15 @@ export function JobStatusJumper() {
           value={failRequests}
           onValueChange={(v) => toggle({ failRequests: v })}
           trackColor={{ true: colors.danger, false: colors.border }}
+        />
+      </View>
+      <View style={styles.row}>
+        <Text style={styles.flex}>Auto-simulate (offers, customer approval)</Text>
+        <Switch
+          testID="dev-auto-simulate"
+          value={autoSimulate}
+          onValueChange={(v) => set({ autoSimulate: v })}
+          trackColor={{ true: colors.primary, false: colors.border }}
         />
       </View>
       <View style={styles.row}>

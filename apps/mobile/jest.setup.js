@@ -52,3 +52,6 @@ jest.mock('react-native-reanimated', () => {
     ReduceMotion: { System: 'system' },
   };
 });
+
+// Tests drive the simulator explicitly.
+require('./src/mocks/devSettings').useMockSettings.getState().set({ autoSimulate: false });

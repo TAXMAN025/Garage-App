@@ -44,7 +44,7 @@ describe('auth flow', () => {
 
   it.each([
     ['role-customer', 'screen-CustomerHome'],
-    ['role-mechanic', 'screen-KycUnderReview'],
+    ['role-mechanic', 'screen-KycInfo'],
   ])('signup via %s lands on %s', async (role, home) => {
     await render(<App />);
     await press('onboarding-skip', 3000); // after the 1.2 s splash

@@ -21,12 +21,13 @@ import { formatDate, formatTime } from '../format';
 
 export function JobDetailScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<CustomerStackParamList>>();
-  const { params } = useRoute<RouteProp<CustomerStackParamList, 'JobDetail'>>();
+  const route = useRoute<RouteProp<CustomerStackParamList, 'JobDetail'>>();
+  const { params } = route;
   const job = useJob(params.jobId);
   const { colors } = useTheme();
 
   return (
-    <Screen testID="screen-JobDetail">
+    <Screen testID={`screen-${route.name}`}>
       <QueryState query={job} skeletonRows={3} testID="job">
         {(j) => (
           <>

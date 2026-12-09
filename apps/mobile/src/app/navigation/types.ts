@@ -84,6 +84,7 @@ export type MechanicStackParamList = {
   DocumentStatus: undefined;
   Notifications: undefined;
   EditProfile: undefined;
+  Settings: undefined;
   Help: undefined;
 };
 

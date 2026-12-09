@@ -403,5 +403,6 @@ export const mechanicScreens: Registry<Omit<MechanicStackParamList, 'MechanicTab
     data: 'mechanicNotifications',
   },
   EditProfile: { title: 'Edit profile', description: 'Name, photo, skills, vehicle types.' },
+  Settings: { title: 'Settings', description: 'Notifications, theme, language, log out.' },
   Help: { title: 'Help & support', description: 'FAQs, raise a ticket, call support.' },
 };
