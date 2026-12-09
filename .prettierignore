@@ -9,3 +9,4 @@ apps/mobile/ios
 docs
 apps/admin/next-env.d.ts
 .test-dist
+apps/api/src/generated

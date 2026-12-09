@@ -1,0 +1,877 @@
+// Garage MVP schema. Source of truth: docs/ARCHITECTURE.md ("Schema: tables, key fields and indexes").
+//
+// Rules this file follows:
+// - Money is integer paise in BigInt, never floats.
+// - Geo columns are PostGIS geography and declared Unsupported(...). They are read and written only with
+//   $queryRaw in src/database/geo.ts. Models with a required geo column (SavedAddress, Zone, Job,
+//   JobLocationTrail) cannot be created through the Prisma client; insert them through geo.ts.
+// - Things Prisma cannot express live in the hand-written SQL of the init migration: the postgis/citext
+//   extensions, uuid_generate_v7(), CHECK constraints, and partial/expression indexes (mech_match_gix,
+//   jobs_active_idx, one_active_job_per_customer, one_approved_quote, ...). GiST and DESC indexes are
+//   declared here so migrate diff stays clean.
+// - Status-like text columns are String here with a CHECK constraint in SQL; JobStatus is a real enum
+//   and changes only through JobStateMachine.
+// - Ids default to uuid_generate_v7() (time-ordered), defined in the init migration.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+// Connection URLs live in prisma.config.ts: the direct URL for migrations, the pooled URL at runtime
+// (src/database/prisma.service.ts through the pg driver adapter).
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Enums (mirror packages/shared-types/src/enums.ts)
+// ---------------------------------------------------------------------------------------------------
+
+enum UserRole {
+  customer
+  mechanic
+
+  @@map("user_role")
+}
+
+enum VehicleType {
+  two_w      @map("2W")
+  four_w     @map("4W")
+  commercial
+
+  @@map("vehicle_type")
+}
+
+enum JobStatus {
+  searching
+  no_mechanic
+  accepted
+  arrived
+  in_diagnosis
+  quote_pending
+  in_progress
+  completed
+  paid
+  cancelled
+  escalated
+
+  @@map("job_status")
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Identity and customers
+// ---------------------------------------------------------------------------------------------------
+
+/// App users (customers and mechanics). Login is phone OTP or email OTP; at least one is required
+/// (CHECK users_phone_or_email). Email is unique per role (expression index in SQL).
+model User {
+  id              String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  phone           String?   @unique @db.VarChar(15) /// E.164
+  phoneVerifiedAt DateTime? @map("phone_verified_at") @db.Timestamptz(6)
+  email           String?   @db.Citext
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  role            UserRole
+  name            String?   @db.VarChar(120)
+  avatarUrl       String?   @map("avatar_url")
+  status          String    @default("active") /// CHECK: active | blocked | deleted
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  devices              UserDevice[]
+  customerProfile      CustomerProfile?      @relation("CustomerProfileUser")
+  referredCustomers    CustomerProfile[]     @relation("CustomerReferredBy")
+  vehicles             Vehicle[]
+  savedAddresses       SavedAddress[]
+  mechanicProfile      MechanicProfile?
+  mechanicDocuments    MechanicDocument[]
+  mechanicSkills       MechanicSkill[]
+  mechanicVehicleTypes MechanicVehicleType[]
+  mechanicEquipment    MechanicEquipment[]
+  bankAccounts         MechanicBankAccount[]
+  customerJobs         Job[]                 @relation("JobCustomer")
+  mechanicJobs         Job[]                 @relation("JobMechanic")
+  uploadedMedia        JobMedia[]
+  jobOffers            JobOffer[]
+  quotesCreated        Quote[]
+  payments             Payment[]
+  payouts              Payout[]
+  reviewsGiven         Review[]              @relation("ReviewReviewer")
+  reviewsReceived      Review[]              @relation("ReviewReviewee")
+  notifications        Notification[]
+  supportTickets       SupportTicket[]
+  couponRedemptions    CouponRedemption[]
+
+  @@map("users")
+}
+
+/// FCM tokens, one row per device.
+model UserDevice {
+  id         String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  fcmToken   String    @unique @map("fcm_token")
+  platform   String? /// CHECK: android | ios
+  appVersion String?   @map("app_version")
+  lastSeenAt DateTime? @map("last_seen_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("user_devices")
+}
+
+model CustomerProfile {
+  userId        String   @id @map("user_id") @db.Uuid
+  referralCode  String?  @unique @map("referral_code") @db.VarChar(12)
+  referredById  String?  @map("referred_by") @db.Uuid
+  walletBalance BigInt   @default(0) @map("wallet_balance") /// paise; derived from ledger, cached
+  ratingAvg     Decimal? @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  ratingCount   Int?     @default(0) @map("rating_count")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user       User  @relation("CustomerProfileUser", fields: [userId], references: [id])
+  referredBy User? @relation("CustomerReferredBy", fields: [referredById], references: [id])
+
+  @@map("customer_profiles")
+}
+
+/// Partial indexes (customer_id) and unique (customer_id, plate_number) WHERE deleted_at IS NULL are in SQL.
+model Vehicle {
+  id          String      @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  customerId  String      @map("customer_id") @db.Uuid
+  type        VehicleType
+  brand       String
+  model       String
+  fuel        String? /// CHECK: petrol | diesel | cng | ev | hybrid
+  year        Int?        @db.SmallInt
+  plateNumber String      @map("plate_number") @db.VarChar(15)
+  isDefault   Boolean?    @default(false) @map("is_default")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime?   @map("deleted_at") @db.Timestamptz(6)
+
+  customer User  @relation(fields: [customerId], references: [id])
+  jobs     Job[]
+
+  @@map("vehicles")
+}
+
+model SavedAddress {
+  id          String                                @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  customerId  String                                @map("customer_id") @db.Uuid
+  label       String?
+  addressLine String                                @map("address_line")
+  location    Unsupported("geography(Point, 4326)")
+  createdAt   DateTime                              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime                              @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime?                             @map("deleted_at") @db.Timestamptz(6)
+
+  customer User @relation(fields: [customerId], references: [id])
+
+  @@index([customerId])
+  @@index([location], type: Gist)
+  @@map("saved_addresses")
+}
+
+/// Staff accounts, kept apart from app users. Email + password (argon2).
+model AdminUser {
+  id           String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  email        String    @unique @db.Citext
+  passwordHash String    @map("password_hash")
+  name         String?
+  role         String /// CHECK: super_admin | ops | support | finance
+  isActive     Boolean?  @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  kycReviews      MechanicProfile[]
+  documentReviews MechanicDocument[]
+  refunds         Refund[]
+  assignedTickets SupportTicket[]
+  auditLog        AdminAuditLog[]
+
+  @@map("admin_users")
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Mechanics
+// ---------------------------------------------------------------------------------------------------
+
+/// mech_match_gix (GiST on current_location WHERE online, approved and free) is in SQL.
+model MechanicProfile {
+  userId            String                                 @id @map("user_id") @db.Uuid
+  kycStatus         String                                 @default("pending") @map("kyc_status") /// CHECK: pending | submitted | approved | rejected | suspended
+  kycReviewedById   String?                                @map("kyc_reviewed_by") @db.Uuid
+  kycReviewedAt     DateTime?                              @map("kyc_reviewed_at") @db.Timestamptz(6)
+  homeZoneId        String?                                @map("home_zone_id") @db.Uuid
+  isOnline          Boolean                                @default(false) @map("is_online")
+  currentLocation   Unsupported("geography(Point, 4326)")? @map("current_location") /// throttled copy of the Redis position
+  locationUpdatedAt DateTime?                              @map("location_updated_at") @db.Timestamptz(6)
+  activeJobId       String?                                @map("active_job_id") @db.Uuid /// set while busy; null = free
+  ratingAvg         Decimal?                               @default(0) @map("rating_avg") @db.Decimal(3, 2)
+  ratingCount       Int?                                   @default(0) @map("rating_count")
+  jobsCompleted     Int?                                   @default(0) @map("jobs_completed")
+  acceptanceRate    Decimal?                               @map("acceptance_rate") @db.Decimal(5, 2)
+  cashBalanceOwed   BigInt                                 @default(0) @map("cash_balance_owed") /// paise; commission owed from cash jobs
+  createdAt         DateTime                               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user        User       @relation(fields: [userId], references: [id])
+  kycReviewer AdminUser? @relation(fields: [kycReviewedById], references: [id])
+  homeZone    Zone?      @relation(fields: [homeZoneId], references: [id])
+
+  @@index([homeZoneId])
+  @@map("mechanic_profiles")
+}
+
+/// KYC files live in private storage (file_key, presigned URLs only). Only the last 4 digits of the ID
+/// number are stored. Partial index on status = 'pending' is in SQL.
+model MechanicDocument {
+  id              String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  mechanicId      String   @map("mechanic_id") @db.Uuid
+  docType         String   @map("doc_type") /// CHECK: aadhaar | pan | driving_licence | vehicle_rc | selfie | other
+  fileKey         String   @map("file_key") /// S3 object key, never a public URL
+  docNumberMasked String?  @map("doc_number_masked") /// last 4 digits only
+  status          String   @default("pending") /// CHECK: pending | approved | rejected
+  rejectionReason String?  @map("rejection_reason")
+  reviewedById    String?  @map("reviewed_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  mechanic   User       @relation(fields: [mechanicId], references: [id])
+  reviewedBy AdminUser? @relation(fields: [reviewedById], references: [id])
+
+  @@index([mechanicId])
+  @@map("mechanic_documents")
+}
+
+model Skill {
+  id        String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  code      String   @unique /// tyre_repair, battery, engine_diag, towing, fuel_delivery
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  mechanics MechanicSkill[]
+  services  ServiceRequiredSkill[]
+
+  @@map("skills")
+}
+
+model MechanicSkill {
+  mechanicId String   @map("mechanic_id") @db.Uuid
+  skillId    String   @map("skill_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  mechanic User  @relation(fields: [mechanicId], references: [id])
+  skill    Skill @relation(fields: [skillId], references: [id])
+
+  @@id([mechanicId, skillId])
+  @@index([skillId])
+  @@map("mechanic_skills")
+}
+
+model MechanicVehicleType {
+  mechanicId  String      @map("mechanic_id") @db.Uuid
+  vehicleType VehicleType @map("vehicle_type")
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  mechanic User @relation(fields: [mechanicId], references: [id])
+
+  @@id([mechanicId, vehicleType])
+  @@map("mechanic_vehicle_types")
+}
+
+model Equipment {
+  id        String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  code      String   @unique /// tow_truck, flatbed, jumpstarter, air_compressor, fuel_can
+  name      String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  mechanics MechanicEquipment[]
+  services  Service[]
+
+  @@map("equipment")
+}
+
+model MechanicEquipment {
+  mechanicId  String   @map("mechanic_id") @db.Uuid
+  equipmentId String   @map("equipment_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  mechanic  User      @relation(fields: [mechanicId], references: [id])
+  equipment Equipment @relation(fields: [equipmentId], references: [id])
+
+  @@id([mechanicId, equipmentId])
+  @@map("mechanic_equipment")
+}
+
+/// Only the last 4 digits of the account number are stored.
+model MechanicBankAccount {
+  id                      String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  mechanicId              String    @map("mechanic_id") @db.Uuid
+  accountHolder           String?   @map("account_holder")
+  accountLast4            String?   @map("account_last4") @db.VarChar(4)
+  ifsc                    String?   @db.VarChar(11)
+  upiId                   String?   @map("upi_id")
+  razorpayLinkedAccountId String?   @map("razorpay_linked_account_id") /// Route linked account (acc_xxx)
+  isPrimary               Boolean?  @default(true) @map("is_primary")
+  verifiedAt              DateTime? @map("verified_at") @db.Timestamptz(6)
+  createdAt               DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt               DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  mechanic User @relation(fields: [mechanicId], references: [id])
+
+  @@index([mechanicId])
+  @@map("mechanic_bank_accounts")
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Catalogue, zones and pricing
+// ---------------------------------------------------------------------------------------------------
+
+/// Admin-drawn service area.
+model Zone {
+  id           String                                       @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  city         String
+  name         String
+  boundary     Unsupported("geography(MultiPolygon, 4326)")
+  matchRadiusM Int                                          @default(5000) @map("match_radius_m")
+  maxRadiusM   Int                                          @default(15000) @map("max_radius_m")
+  isActive     Boolean?                                     @default(true) @map("is_active")
+  createdAt    DateTime                                     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime                                     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  mechanics     MechanicProfile[]
+  servicePrices ServicePrice[]
+  surcharges    Surcharge[]
+  jobs          Job[]
+
+  @@index([boundary], map: "zones_boundary_gix", type: Gist)
+  @@map("zones")
+}
+
+model Service {
+  id               String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  code             String   @unique /// tyre_puncture, battery_jumpstart, towing, fuel_delivery, general_breakdown
+  name             String
+  description      String?
+  iconUrl          String?  @map("icon_url")
+  needsEquipmentId String?  @map("needs_equipment_id") @db.Uuid /// towing needs a tow truck
+  issueQuestions   Json?    @default("[]") @map("issue_questions") /// dynamic questions on the booking form
+  isActive         Boolean? @default(true) @map("is_active")
+  sortOrder        Int?     @map("sort_order")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  needsEquipment Equipment?             @relation(fields: [needsEquipmentId], references: [id])
+  requiredSkills ServiceRequiredSkill[]
+  prices         ServicePrice[]
+  jobs           Job[]
+
+  @@map("services")
+}
+
+model ServiceRequiredSkill {
+  serviceId String   @map("service_id") @db.Uuid
+  skillId   String   @map("skill_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  service Service @relation(fields: [serviceId], references: [id])
+  skill   Skill   @relation(fields: [skillId], references: [id])
+
+  @@id([serviceId, skillId])
+  @@map("service_required_skills")
+}
+
+/// The estimate shown before booking, per service, zone and vehicle type. Amounts in paise.
+model ServicePrice {
+  id            String      @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  serviceId     String      @map("service_id") @db.Uuid
+  zoneId        String      @map("zone_id") @db.Uuid
+  vehicleType   VehicleType @map("vehicle_type")
+  visitFee      BigInt      @map("visit_fee")
+  labourMin     BigInt      @map("labour_min")
+  labourMax     BigInt      @map("labour_max")
+  perKmFee      BigInt?     @default(0) @map("per_km_fee") /// towing / fuel delivery
+  commissionPct Decimal     @default(15) @map("commission_pct") @db.Decimal(5, 2)
+  createdAt     DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime    @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  service Service @relation(fields: [serviceId], references: [id])
+  zone    Zone    @relation(fields: [zoneId], references: [id])
+
+  @@unique([serviceId, zoneId, vehicleType])
+  @@map("service_prices")
+}
+
+model Surcharge {
+  id        String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  zoneId    String?   @map("zone_id") @db.Uuid /// null = all zones
+  type      String? /// CHECK: night | highway | peak | holiday
+  amount    BigInt? /// paise
+  percent   Decimal?  @db.Decimal(5, 2)
+  startsAt  DateTime? @map("starts_at") @db.Time(6) /// night window
+  endsAt    DateTime? @map("ends_at") @db.Time(6)
+  isActive  Boolean?  @default(true) @map("is_active")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  zone Zone? @relation(fields: [zoneId], references: [id])
+
+  @@map("surcharges")
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Jobs (the core)
+// ---------------------------------------------------------------------------------------------------
+
+/// Status changes go only through JobStateMachine. Partial indexes jobs_active_idx and
+/// one_active_job_per_customer are in SQL.
+model Job {
+  id             String                                 @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  code           String                                 @unique @db.VarChar(12) /// GRG-24A7K
+  customerId     String                                 @map("customer_id") @db.Uuid
+  mechanicId     String?                                @map("mechanic_id") @db.Uuid
+  vehicleId      String                                 @map("vehicle_id") @db.Uuid
+  serviceId      String                                 @map("service_id") @db.Uuid
+  zoneId         String                                 @map("zone_id") @db.Uuid
+  parentJobId    String?                                @map("parent_job_id") @db.Uuid /// escalation link
+  status         JobStatus                              @default(searching)
+  issueText      String?                                @map("issue_text")
+  issueAnswers   Json?                                  @map("issue_answers")
+  pickupLocation Unsupported("geography(Point, 4326)")  @map("pickup_location")
+  pickupAddress  String?                                @map("pickup_address")
+  dropLocation   Unsupported("geography(Point, 4326)")? @map("drop_location") /// towing destination
+  dropAddress    String?                                @map("drop_address")
+  estimateMin    BigInt?                                @map("estimate_min") /// paise, snapshot of price shown
+  estimateMax    BigInt?                                @map("estimate_max")
+  priceSnapshot  Json?                                  @map("price_snapshot") /// visit fee, labour range, surcharges used
+  startOtpHash   String?                                @map("start_otp_hash") /// customer OTP to start the job
+  searchRadiusM  Int?                                   @map("search_radius_m")
+  searchAttempt  Int?                                   @default(0) @map("search_attempt") @db.SmallInt
+  acceptedAt     DateTime?                              @map("accepted_at") @db.Timestamptz(6)
+  arrivedAt      DateTime?                              @map("arrived_at") @db.Timestamptz(6)
+  startedAt      DateTime?                              @map("started_at") @db.Timestamptz(6)
+  completedAt    DateTime?                              @map("completed_at") @db.Timestamptz(6)
+  cancelledAt    DateTime?                              @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy    String?                                @map("cancelled_by") /// CHECK: customer | mechanic | admin | system
+  cancelReason   String?                                @map("cancel_reason")
+  finalAmount    BigInt?                                @map("final_amount") /// paise, copy of the approved quote total
+  paymentMethod  String?                                @map("payment_method") /// CHECK: online | cash | wallet
+  isSos          Boolean?                               @default(false) @map("is_sos")
+  createdAt      DateTime                               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                               @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customer          User               @relation("JobCustomer", fields: [customerId], references: [id])
+  mechanic          User?              @relation("JobMechanic", fields: [mechanicId], references: [id])
+  vehicle           Vehicle            @relation(fields: [vehicleId], references: [id])
+  service           Service            @relation(fields: [serviceId], references: [id])
+  zone              Zone               @relation(fields: [zoneId], references: [id])
+  parentJob         Job?               @relation("JobEscalation", fields: [parentJobId], references: [id])
+  childJobs         Job[]              @relation("JobEscalation")
+  media             JobMedia[]
+  offers            JobOffer[]
+  statusEvents      JobStatusEvent[]
+  locationTrail     JobLocationTrail[]
+  quotes            Quote[]
+  invoice           Invoice?
+  payments          Payment[]
+  ledgerEntries     LedgerEntry[]
+  reviews           Review[]
+  supportTickets    SupportTicket[]
+  couponRedemptions CouponRedemption[]
+
+  @@index([zoneId, status])
+  @@index([customerId, createdAt(sort: Desc)])
+  @@index([mechanicId, createdAt(sort: Desc)])
+  @@index([vehicleId, createdAt(sort: Desc)])
+  @@index([pickupLocation], type: Gist)
+  @@map("jobs")
+}
+
+model JobMedia {
+  id           String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  jobId        String   @map("job_id") @db.Uuid
+  uploadedById String   @map("uploaded_by") @db.Uuid
+  kind         String? /// CHECK: issue_photo | voice_note | diagnosis_photo | completion_photo
+  fileKey      String   @map("file_key")
+  durationS    Int?     @map("duration_s")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  job        Job  @relation(fields: [jobId], references: [id])
+  uploadedBy User @relation(fields: [uploadedById], references: [id])
+
+  @@index([jobId])
+  @@map("job_media")
+}
+
+/// Each mechanic a job was sent to.
+model JobOffer {
+  id          String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  jobId       String    @map("job_id") @db.Uuid
+  mechanicId  String    @map("mechanic_id") @db.Uuid
+  attempt     Int       @db.SmallInt
+  distanceM   Int?      @map("distance_m")
+  estEarning  BigInt?   @map("est_earning") /// paise
+  sentAt      DateTime  @map("sent_at") @db.Timestamptz(6)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
+  response    String? /// CHECK: accepted | rejected | expired | lost (lost = someone else won)
+  respondedAt DateTime? @map("responded_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  job      Job  @relation(fields: [jobId], references: [id])
+  mechanic User @relation(fields: [mechanicId], references: [id])
+
+  @@unique([jobId, mechanicId])
+  @@index([mechanicId, sentAt(sort: Desc)])
+  @@map("job_offers")
+}
+
+/// Append-only audit trail, written only by JobStateMachine.
+model JobStatusEvent {
+  id         BigInt     @id @default(autoincrement())
+  jobId      String     @map("job_id") @db.Uuid
+  fromStatus JobStatus? @map("from_status")
+  toStatus   JobStatus  @map("to_status")
+  actorType  String?    @map("actor_type") /// CHECK: customer | mechanic | admin | system
+  actorId    String?    @map("actor_id") @db.Uuid
+  note       String?
+  meta       Json?
+  createdAt  DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  job Job @relation(fields: [jobId], references: [id])
+
+  @@index([jobId, createdAt])
+  @@map("job_status_events")
+}
+
+/// Mechanic path for a job (disputes, ETA audit). Partition by month once volume grows.
+model JobLocationTrail {
+  jobId      String                                @map("job_id") @db.Uuid
+  recordedAt DateTime                              @map("recorded_at") @db.Timestamptz(6)
+  location   Unsupported("geography(Point, 4326)")
+
+  job Job @relation(fields: [jobId], references: [id])
+
+  @@id([jobId, recordedAt])
+  @@index([location], type: Gist)
+  @@map("job_location_trail")
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Quotes and invoices
+// ---------------------------------------------------------------------------------------------------
+
+/// version 1 = system estimate, 2+ = mechanic revisions. one_approved_quote (partial unique) is in SQL.
+model Quote {
+  id             String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  jobId          String    @map("job_id") @db.Uuid
+  version        Int       @db.SmallInt
+  createdById    String?   @map("created_by") @db.Uuid
+  status         String    @default("sent") /// CHECK: sent | approved | rejected | superseded | disputed
+  diagnosisNotes String?   @map("diagnosis_notes")
+  subtotal       BigInt /// paise
+  surchargeTotal BigInt?   @default(0) @map("surcharge_total")
+  discountTotal  BigInt?   @default(0) @map("discount_total")
+  taxTotal       BigInt?   @default(0) @map("tax_total")
+  total          BigInt
+  respondedAt    DateTime? @map("responded_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  job       Job         @relation(fields: [jobId], references: [id])
+  createdBy User?       @relation(fields: [createdById], references: [id])
+  items     QuoteItem[]
+  invoices  Invoice[]
+
+  @@unique([jobId, version])
+  @@map("quotes")
+}
+
+model QuoteItem {
+  id          String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  quoteId     String   @map("quote_id") @db.Uuid
+  itemType    String   @map("item_type") /// CHECK: visit_fee | labour | part | surcharge | towing_km | fuel
+  description String
+  partId      String?  @map("part_id") @db.Uuid /// parts_catalogue in Phase 2
+  quantity    Decimal? @default(1) @db.Decimal(8, 2)
+  unitPrice   BigInt   @map("unit_price") /// paise
+  amount      BigInt /// paise
+  hsnSacCode  String?  @map("hsn_sac_code") @db.VarChar(8)
+  gstRate     Decimal? @map("gst_rate") @db.Decimal(4, 2)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId])
+  @@map("quote_items")
+}
+
+model Invoice {
+  id            String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  jobId         String   @unique @map("job_id") @db.Uuid
+  quoteId       String   @map("quote_id") @db.Uuid
+  invoiceNumber String   @unique @map("invoice_number") @db.VarChar(20) /// sequential per financial year for GST
+  customerGstin String?  @map("customer_gstin") @db.VarChar(15)
+  placeOfSupply String?  @map("place_of_supply")
+  taxableAmount BigInt?  @map("taxable_amount") /// paise
+  cgst          BigInt?
+  sgst          BigInt?
+  igst          BigInt?
+  total         BigInt
+  pdfFileKey    String?  @map("pdf_file_key")
+  issuedAt      DateTime @default(now()) @map("issued_at") @db.Timestamptz(6)
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  job   Job   @relation(fields: [jobId], references: [id])
+  quote Quote @relation(fields: [quoteId], references: [id])
+
+  @@map("invoices")
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Payments, ledger and payouts
+// ---------------------------------------------------------------------------------------------------
+
+/// Success is trusted only from the signed Razorpay webhook.
+model Payment {
+  id               String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  jobId            String    @map("job_id") @db.Uuid
+  payerId          String    @map("payer_id") @db.Uuid
+  method           String /// CHECK: upi | card | netbanking | wallet | cash
+  amount           BigInt /// paise
+  status           String /// CHECK: created | authorized | captured | failed | refunded | cash_confirmed
+  gateway          String?   @default("razorpay")
+  gatewayOrderId   String?   @map("gateway_order_id")
+  gatewayPaymentId String?   @unique @map("gateway_payment_id")
+  idempotencyKey   String    @unique @map("idempotency_key")
+  rawResponse      Json?     @map("raw_response")
+  capturedAt       DateTime? @map("captured_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  job     Job      @relation(fields: [jobId], references: [id])
+  payer   User     @relation(fields: [payerId], references: [id])
+  refunds Refund[]
+
+  @@index([jobId])
+  @@index([status, createdAt])
+  @@map("payments")
+}
+
+model Refund {
+  id              String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  paymentId       String   @map("payment_id") @db.Uuid
+  amount          BigInt /// paise
+  reason          String?
+  status          String?
+  gatewayRefundId String?  @unique @map("gateway_refund_id")
+  initiatedById   String?  @map("initiated_by") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  payment     Payment    @relation(fields: [paymentId], references: [id])
+  initiatedBy AdminUser? @relation(fields: [initiatedById], references: [id])
+
+  @@map("refunds")
+}
+
+/// Double-entry style ledger: every rupee movement is a row, balances are sums. Append-only.
+model LedgerEntry {
+  id          BigInt   @id @default(autoincrement())
+  accountType String   @map("account_type") /// CHECK: mechanic | platform | customer_wallet
+  accountId   String?  @map("account_id") @db.Uuid /// mechanic or customer id; null for platform
+  jobId       String?  @map("job_id") @db.Uuid
+  payoutId    String?  @map("payout_id") @db.Uuid
+  entryType   String   @map("entry_type") /// CHECK: job_earning | commission | cash_commission_due | payout | refund | adjustment | coupon_cost
+  amount      BigInt /// paise, signed: + credit, - debit
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  job    Job?    @relation(fields: [jobId], references: [id])
+  payout Payout? @relation(fields: [payoutId], references: [id])
+
+  @@index([jobId])
+  @@index([accountType, accountId, createdAt(sort: Desc)])
+  @@map("ledger_entries")
+}
+
+model Payout {
+  id                     String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  mechanicId             String    @map("mechanic_id") @db.Uuid
+  periodStart            DateTime? @map("period_start") @db.Date
+  periodEnd              DateTime? @map("period_end") @db.Date
+  gross                  BigInt? /// paise
+  cashCommissionAdjusted BigInt?   @map("cash_commission_adjusted")
+  net                    BigInt
+  status                 String? /// CHECK: pending | processing | paid | failed
+  gatewayTransferId      String?   @map("gateway_transfer_id")
+  paidAt                 DateTime? @map("paid_at") @db.Timestamptz(6)
+  createdAt              DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  mechanic      User          @relation(fields: [mechanicId], references: [id])
+  ledgerEntries LedgerEntry[]
+
+  @@index([mechanicId, createdAt(sort: Desc)])
+  @@map("payouts")
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Reviews, notifications, support and offers
+// ---------------------------------------------------------------------------------------------------
+
+model Review {
+  id         String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  jobId      String   @map("job_id") @db.Uuid
+  reviewerId String   @map("reviewer_id") @db.Uuid
+  revieweeId String   @map("reviewee_id") @db.Uuid
+  rating     Int      @db.SmallInt /// CHECK: 1..5
+  tags       String[]
+  comment    String?
+  isFlagged  Boolean? @default(false) @map("is_flagged")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  job      Job  @relation(fields: [jobId], references: [id])
+  reviewer User @relation("ReviewReviewer", fields: [reviewerId], references: [id])
+  reviewee User @relation("ReviewReviewee", fields: [revieweeId], references: [id])
+
+  @@unique([jobId, reviewerId])
+  @@index([revieweeId, createdAt(sort: Desc)])
+  @@map("reviews")
+}
+
+model Notification {
+  id         String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  channel    String? /// CHECK: push | sms | whatsapp | in_app
+  title      String?
+  body       String?
+  data       Json?
+  campaignId String?   @map("campaign_id") @db.Uuid
+  status     String?
+  sentAt     DateTime? @map("sent_at") @db.Timestamptz(6)
+  readAt     DateTime? @map("read_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("notifications")
+}
+
+model SupportTicket {
+  id           String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  jobId        String?   @map("job_id") @db.Uuid
+  raisedById   String    @map("raised_by") @db.Uuid
+  category     String? /// CHECK: complaint | refund | quote_dispute | payment | safety | other
+  status       String    @default("open") /// CHECK: open | in_progress | resolved | closed
+  priority     String?   @default("normal")
+  assignedToId String?   @map("assigned_to") @db.Uuid
+  subject      String?
+  resolvedAt   DateTime? @map("resolved_at") @db.Timestamptz(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  job        Job?            @relation(fields: [jobId], references: [id])
+  raisedBy   User            @relation(fields: [raisedById], references: [id])
+  assignedTo AdminUser?      @relation(fields: [assignedToId], references: [id])
+  messages   TicketMessage[]
+
+  @@index([status, priority, createdAt])
+  @@map("support_tickets")
+}
+
+model TicketMessage {
+  id          String   @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  ticketId    String   @map("ticket_id") @db.Uuid
+  authorType  String?  @map("author_type")
+  authorId    String?  @map("author_id") @db.Uuid
+  body        String?
+  attachments Json?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id])
+
+  @@index([ticketId])
+  @@map("ticket_messages")
+}
+
+model Coupon {
+  id           String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  code         String    @unique @db.Citext
+  discountType String?   @map("discount_type") /// CHECK: flat | percent
+  value        BigInt? /// paise for flat, whole percent for percent
+  maxDiscount  BigInt?   @map("max_discount")
+  minOrder     BigInt?   @map("min_order")
+  validFrom    DateTime? @map("valid_from") @db.Timestamptz(6)
+  validTo      DateTime? @map("valid_to") @db.Timestamptz(6)
+  usageLimit   Int?      @map("usage_limit")
+  perUserLimit Int?      @default(1) @map("per_user_limit")
+  serviceIds   String[]  @map("service_ids") @db.Uuid
+  zoneIds      String[]  @map("zone_ids") @db.Uuid
+  isActive     Boolean?  @default(true) @map("is_active")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  redemptions CouponRedemption[]
+
+  @@map("coupons")
+}
+
+model CouponRedemption {
+  couponId  String   @map("coupon_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  jobId     String   @map("job_id") @db.Uuid
+  discount  BigInt? /// paise
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  coupon Coupon @relation(fields: [couponId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+  job    Job    @relation(fields: [jobId], references: [id])
+
+  @@id([couponId, jobId])
+  @@index([userId])
+  @@map("coupon_redemptions")
+}
+
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedBy String?  @map("updated_by") @db.Uuid
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("app_settings")
+}
+
+/// Who changed what in the admin panel.
+model AdminAuditLog {
+  id        BigInt    @id @default(autoincrement())
+  adminId   String?   @map("admin_id") @db.Uuid
+  action    String?
+  entity    String?
+  entityId  String?   @map("entity_id") @db.Uuid
+  before    Json?
+  after     Json?
+  createdAt DateTime? @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  admin AdminUser? @relation(fields: [adminId], references: [id])
+
+  @@index([adminId, createdAt])
+  @@map("admin_audit_log")
+}

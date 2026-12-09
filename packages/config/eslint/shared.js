@@ -47,5 +47,6 @@ export const garageIgnores = {
     '**/.turbo/**',
     '**/android/**',
     '**/ios/**',
+    '**/src/generated/**',
   ],
 };

@@ -16,3 +16,7 @@ coverage/
 .vscode/*
 !.vscode/extensions.json
 .test-dist/
+
+# generated Prisma client (pnpm --filter api prisma:generate)
+apps/api/src/generated/
+*.tsbuildinfo
