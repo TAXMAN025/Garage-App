@@ -1,5 +1,6 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuthStore } from '../../features/auth/store';
+import { ScreenDirectoryScreen } from '../../features/dev/screen-directory/ScreenDirectoryScreen';
 import { UiKitScreen } from '../../features/dev/ui-kit/screens/UiKitScreen';
 import { AuthNavigator } from './AuthNavigator';
 import { CustomerNavigator } from './CustomerNavigator';
@@ -27,11 +28,14 @@ export function RootNavigator() {
         <Stack.Screen name="MechanicOnboarding" component={MechanicOnboardingNavigator} />
       )}
       {__DEV__ && (
-        <Stack.Screen
-          name="UiKit"
-          component={UiKitScreen}
-          options={{ headerShown: true, title: 'UI Kit', presentation: 'modal' }}
-        />
+        <Stack.Group screenOptions={{ headerShown: true, presentation: 'modal' }}>
+          <Stack.Screen name="UiKit" component={UiKitScreen} options={{ title: 'UI Kit' }} />
+          <Stack.Screen
+            name="ScreenDirectory"
+            component={ScreenDirectoryScreen}
+            options={{ title: 'All screens' }}
+          />
+        </Stack.Group>
       )}
     </Stack.Navigator>
   );

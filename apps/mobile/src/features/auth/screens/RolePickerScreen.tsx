@@ -1,24 +1,32 @@
 import { UserRole } from '@garage/shared-types';
+import { layout } from '@garage/ui-tokens';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { ScrollView, StyleSheet } from 'react-native';
+import type { AuthStackParamList } from '../../../app/navigation/types';
 import { ChoiceButton } from '../../../components/ChoiceButton';
-import { PlaceholderScreen } from '../../../components/PlaceholderScreen';
-import { mockAccounts } from '../mockAccounts';
+import { Text } from '../../../components/ui';
+import { useTheme } from '../../../theme';
 import { useAuthStore } from '../store';
 
-/**
- * Signup role picker: sets users.role. Until OTP signup exists (P0.5), picking a role
- * signs in a mock account of that role; a new mechanic starts with KYC pending.
- */
+/** Signup role picker: sets users.role, then profile setup. */
 export function RolePickerScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const setPendingRole = useAuthStore((s) => s.setPendingRole);
-  const signIn = useAuthStore((s) => s.signIn);
+  const { colors } = useTheme();
 
   const pick = (role: UserRole) => {
     setPendingRole(role);
-    signIn(role === UserRole.Customer ? mockAccounts.customer : mockAccounts.mechanicPending);
+    navigation.navigate('ProfileSetup');
   };
 
   return (
-    <PlaceholderScreen testID="screen-role-picker" title="How will you use Garage?">
+    <ScrollView
+      testID="screen-RolePicker"
+      style={{ backgroundColor: colors.bgScreen }}
+      contentContainerStyle={styles.content}
+    >
+      <Text variant="h1">How will you use Garage?</Text>
       <ChoiceButton
         testID="role-customer"
         label="I need help"
@@ -31,6 +39,10 @@ export function RolePickerScreen() {
         description="Get nearby jobs once your KYC is approved"
         onPress={() => pick(UserRole.Mechanic)}
       />
-    </PlaceholderScreen>
+    </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  content: { padding: layout.screenPadding, gap: layout.cardGap },
+});

@@ -9,3 +9,10 @@ jest.mock('lucide-react-native', () => {
   const Icon = (props) => require('react').createElement(View, { testID: 'icon', ...props });
   return new Proxy({}, { get: (_target, name) => (name === '__esModule' ? false : Icon) });
 });
+
+jest.mock('react-native-config', () => ({
+  USE_MOCKS: 'true',
+  API_URL: 'http://localhost:3000/v1',
+}));
+
+require('./src/mocks/delay').setMockLatency(0);

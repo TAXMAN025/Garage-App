@@ -22,11 +22,11 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
-    "test": "echo \"no tests yet\""
+    "test": "tsc -p tsconfig.json --outDir .test-dist && node --test .test-dist/*.test.js"
   },
-  "dependencies": {},
   "devDependencies": {
     "@garage/config": "workspace:*",
+    "@types/node": "^24.19.4",
     "eslint": "^9.39.0",
     "typescript": "~6.0.3"
   }

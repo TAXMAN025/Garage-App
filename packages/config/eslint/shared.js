@@ -40,6 +40,7 @@ export const garageIgnores = {
   ignores: [
     '**/node_modules/**',
     '**/dist/**',
+    '**/.test-dist/**',
     '**/build/**',
     '**/coverage/**',
     '**/.next/**',

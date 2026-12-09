@@ -1,21 +1,13 @@
+import { makeStubScreen, type StubSpec } from '../../../../app/navigation/StubScreen';
 import { Button } from '../../../../components/ui';
-import { PlaceholderScreen } from '../../../../components/PlaceholderScreen';
-import { DevRoleSwitch } from '../../../auth/components/DevRoleSwitch';
 import { useAuthStore } from '../../../auth/store';
 
-/** Shared by both roles. */
-export function ProfileScreen() {
-  const session = useAuthStore((s) => s.session);
+function SignOutButton({ testID }: { testID: string }) {
   const signOut = useAuthStore((s) => s.signOut);
+  return <Button testID={testID} label="Log out" variant="danger" onPress={signOut} />;
+}
 
-  return (
-    <PlaceholderScreen
-      testID="screen-profile"
-      title={session?.name ?? 'Profile'}
-      subtitle={`Role: ${session?.role ?? '-'}`}
-    >
-      <Button testID="profile-logout" label="Log out" variant="secondary" onPress={signOut} />
-      <DevRoleSwitch />
-    </PlaceholderScreen>
-  );
+/** Profile tab / KYC review: a stub plus a working log out. */
+export function makeProfileScreen(name: string, spec: StubSpec) {
+  return makeStubScreen(name, spec, () => <SignOutButton testID={`logout-${name}`} />);
 }

@@ -1,14 +1,61 @@
+import type { JobStatus, OtpChannel } from '@garage/shared-types';
 import type { NavigatorScreenParams } from '@react-navigation/native';
 
+type JobParams = { jobId: string };
+
 export type AuthStackParamList = {
-  Welcome: undefined;
+  Splash: undefined;
+  Onboarding: undefined;
+  Login: undefined;
+  Otp: { channel: OtpChannel; value: string };
   RolePicker: undefined;
+  ProfileSetup: undefined;
 };
 
 export type CustomerTabParamList = {
   CustomerHome: undefined;
   CustomerBookings: undefined;
+  CustomerOffers: undefined;
   CustomerProfile: undefined;
+};
+
+export type CustomerStackParamList = {
+  CustomerTabs: NavigatorScreenParams<CustomerTabParamList>;
+  // booking steps
+  BookingService: undefined;
+  BookingVehicle: { serviceId: string };
+  BookingIssue: { serviceId: string; vehicleId: string };
+  BookingLocation: { serviceId: string; vehicleId: string };
+  BookingEstimate: { serviceId: string; vehicleId: string };
+  BookingConfirm: { serviceId: string; vehicleId: string };
+  // live job
+  Searching: JobParams;
+  MechanicAssigned: JobParams;
+  Tracking: JobParams;
+  QuoteApproval: JobParams;
+  PaymentMethod: JobParams;
+  PaymentSuccess: JobParams;
+  RateMechanic: JobParams;
+  JobDetail: JobParams;
+  // account
+  Vehicles: undefined;
+  AddVehicle: undefined;
+  Addresses: undefined;
+  AddAddress: undefined;
+  Notifications: undefined;
+  EditProfile: undefined;
+  Settings: undefined;
+  Help: undefined;
+};
+
+export type MechanicOnboardingParamList = {
+  KycInfo: undefined;
+  KycSkills: undefined;
+  KycVehicleTypes: undefined;
+  KycEquipment: undefined;
+  KycDocuments: undefined;
+  KycBank: undefined;
+  KycUnderReview: undefined;
 };
 
 export type MechanicTabParamList = {
@@ -18,18 +65,41 @@ export type MechanicTabParamList = {
   MechanicProfile: undefined;
 };
 
-export type MechanicOnboardingParamList = {
-  KycStatus: undefined;
+export type MechanicStackParamList = {
+  MechanicTabs: NavigatorScreenParams<MechanicTabParamList>;
+  IncomingOffer: undefined;
+  // active job
+  JobNavigate: JobParams;
+  JobArrived: JobParams;
+  JobDiagnosis: JobParams;
+  JobBuildQuote: JobParams;
+  JobAwaitingApproval: JobParams;
+  JobInProgress: JobParams;
+  JobComplete: JobParams;
+  JobCollectPayment: JobParams;
+  MechanicJobDetail: JobParams;
+  // account
+  Payouts: undefined;
+  Ratings: undefined;
+  DocumentStatus: undefined;
+  Notifications: undefined;
+  EditProfile: undefined;
+  Help: undefined;
 };
 
 export type RootStackParamList = {
   Auth: NavigatorScreenParams<AuthStackParamList>;
-  Customer: NavigatorScreenParams<CustomerTabParamList>;
-  Mechanic: NavigatorScreenParams<MechanicTabParamList>;
+  Customer: NavigatorScreenParams<CustomerStackParamList>;
+  Mechanic: NavigatorScreenParams<MechanicStackParamList>;
   MechanicOnboarding: NavigatorScreenParams<MechanicOnboardingParamList>;
   /** Dev-only component gallery. */
   UiKit: undefined;
+  /** Dev-only list of every screen for the current role. */
+  ScreenDirectory: undefined;
 };
+
+/** Mock job ids by status, used as params when stubs link into job screens. */
+export const mockJobId = (status: JobStatus) => `job-${status}`;
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace -- React Navigation's typing hook
