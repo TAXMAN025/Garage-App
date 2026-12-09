@@ -13,6 +13,8 @@ One entry per prompt from docs/PHASE_PROMPTS.md. Newest last.
 
 | UI.3 Mechanic screens | Done | 2026-12-10 | KYC in 6 steps (info + photo, skills, vehicle types, equipment, documents with last-4-digits only + photos/selfie, bank or UPI keeping only account last 4) then under-review with per-document status; home with online toggle (success tint), today's earnings, cash owed, active-job banner; full-screen offer with 45 s SVG countdown ring; active job: navigate (Google Maps intent, masked call), start code, diagnosis notes + photos, quote builder (labour + parts, integer paise via `rupeesInputToPaise`), waiting for approval, in progress, complete with commission split, collect cash/online; earnings day/week with bars and ledger, payouts, job history + detail, ratings with distribution, profile, document status with re-upload. Shares the job simulator with the customer side. Dev menu: approve KYC, simulate offer, auto-simulate toggle. 43 tests incl. KYC and full mechanic job journeys. Checked on device. |
 
+| UI.4 Admin panel screens | Done | 2026-12-10 | Next 16 admin on deterministic mock data (fixed clock + seeded PRNG, no hydration drift): login with dev role buttons, `proxy.ts` redirect when logged out, role-filtered sidebar (super_admin/ops/support/finance) + RoleGate; dashboard (6 KPIs, live map, needs-attention list, 14-day bars); live ops table + job detail (timeline, reassign/escalate/cancel); customers; mechanics; KYC review queue with approve/reject; services; inline-editable pricing (rupees → paise) + surcharges; zones with polygon drawing; payments, payouts (batch process), refunds (approve/reject); support tickets with reply; reviews with flagging; offers with create; notification campaigns compose; reports with metric switch + CSV export; settings; admins & roles with permission matrix. Generic DataTable (search, filters, sort, CSV). All 19 routes + 51 job pages prerender statically; checked in the browser incl. Finance role restrictions. |
+
 ## Open notes
 
 - **Google Maps key needed:** maps render but tiles are blank until `GOOGLE_MAPS_API_KEY` is set in `apps/mobile/.env` (Maps SDK for Android enabled), then rebuild.
@@ -26,4 +28,6 @@ One entry per prompt from docs/PHASE_PROMPTS.md. Newest last.
 - **Animations** use React Native's Animated API for now (sheet slide, skeleton pulse, toast fade, all respecting reduced motion). react-native-reanimated can come in UI.2 with the searching pulse.
 - **Lucide icons** are stubbed in Jest (the package ships `.mjs` only).
 - **Mock-to-API swap:** each hook's `api:` side already names its intended endpoint; backend prompts implement those routes and flip `USE_MOCKS=false`.
+- **Admin map is a schematic SVG of Surat** (zones, live markers, polygon drawing) until a Google Maps key exists; same props so it can be swapped.
+- **Admin session is a mock cookie** read on the client so pages stay static under Cache Components; P0.5 replaces it with email + password (argon2) and an httpOnly JWT, and the API role guards are the real protection.
 - **Test noise:** TanStack Query logs `act(...)` warnings in the navigation sweep; harmless, tidy up when real screens land.

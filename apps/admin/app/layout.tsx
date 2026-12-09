@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Karla } from 'next/font/google';
 import { themeCss } from '@/lib/themeVars';
+import { SessionProvider } from '@/lib/session';
 import './globals.css';
 
 const karla = Karla({
@@ -21,7 +22,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
         {/* Semantic colour variables generated from @garage/ui-tokens. */}
         <style>{themeCss}</style>
       </head>
-      <body className="flex min-h-full flex-col font-sans text-body">{children}</body>
+      <body className="flex min-h-full flex-col font-sans text-body">
+        <SessionProvider>{children}</SessionProvider>
+      </body>
     </html>
   );
 }
