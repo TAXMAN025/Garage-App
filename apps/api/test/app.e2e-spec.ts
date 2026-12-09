@@ -3,7 +3,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 
-describe('Health (e2e)', () => {
+describe.skipIf(!process.env.DATABASE_URL)('Health (e2e)', () => {
   let app: INestApplication;
 
   beforeEach(async () => {

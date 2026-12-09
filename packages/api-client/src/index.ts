@@ -18,6 +18,11 @@ export interface JobStatusChangedPayload {
 export interface ApiClientOptions {
   baseUrl: string;
   getAccessToken?: () => string | null | Promise<string | null>;
+  /**
+   * Called once when an authenticated request gets 401. Resolve true after refreshing the access
+   * token to retry the request once; false to give up (the 401 is thrown).
+   */
+  onUnauthorized?: () => Promise<boolean>;
   fetchImpl?: typeof fetch;
 }
 
@@ -26,16 +31,30 @@ export class ApiError extends Error {
     readonly status: number,
     readonly body: unknown,
   ) {
-    super(`API request failed with status ${status}`);
+    super(messageFrom(body) ?? `API request failed with status ${status}`);
     this.name = 'ApiError';
   }
+}
+
+/** The API's human-readable message ({ message: string }), if the body has one. */
+function messageFrom(body: unknown): string | null {
+  if (body && typeof body === 'object' && 'message' in body) {
+    const m = (body as { message: unknown }).message;
+    if (typeof m === 'string') return m;
+  }
+  return null;
 }
 
 /** Minimal typed fetch wrapper. Endpoints get added per phase. */
 export function createApiClient(options: ApiClientOptions) {
   const doFetch = options.fetchImpl ?? fetch;
 
-  async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    retried = false,
+  ): Promise<T> {
     const token = options.getAccessToken ? await options.getAccessToken() : null;
     const res = await doFetch(`${options.baseUrl}${path}`, {
       method,
@@ -45,8 +64,16 @@ export function createApiClient(options: ApiClientOptions) {
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    if (res.status === 401 && token && !retried && options.onUnauthorized) {
+      if (await options.onUnauthorized()) return request<T>(method, path, body, true);
+    }
     const text = await res.text();
-    const data: unknown = text ? JSON.parse(text) : undefined;
+    let data: unknown;
+    try {
+      data = text ? JSON.parse(text) : undefined;
+    } catch {
+      data = text;
+    }
     if (!res.ok) throw new ApiError(res.status, data);
     return data as T;
   }

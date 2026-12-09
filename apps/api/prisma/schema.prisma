@@ -104,6 +104,7 @@ model User {
   notifications        Notification[]
   supportTickets       SupportTicket[]
   couponRedemptions    CouponRedemption[]
+  refreshTokens        RefreshToken[]
 
   @@map("users")
 }
@@ -196,6 +197,7 @@ model AdminUser {
   refunds         Refund[]
   assignedTickets SupportTicket[]
   auditLog        AdminAuditLog[]
+  refreshTokens   RefreshToken[]
 
   @@map("admin_users")
 }
@@ -874,4 +876,33 @@ model AdminAuditLog {
 
   @@index([adminId, createdAt])
   @@map("admin_audit_log")
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Auth
+// ---------------------------------------------------------------------------------------------------
+
+/// Refresh tokens, stored as an HMAC hash only. Rotated on every refresh; all tokens issued from one
+/// login share a family_id, and reusing a rotated token revokes the whole family.
+/// CHECK refresh_tokens_subject_check: exactly one of user_id / admin_id, matching subject_type.
+model RefreshToken {
+  id           String    @id @default(dbgenerated("uuid_generate_v7()")) @db.Uuid
+  subjectType  String    @map("subject_type") /// CHECK: user | admin
+  userId       String?   @map("user_id") @db.Uuid
+  adminId      String?   @map("admin_id") @db.Uuid
+  familyId     String    @map("family_id") @db.Uuid
+  tokenHash    String    @unique @map("token_hash")
+  expiresAt    DateTime  @map("expires_at") @db.Timestamptz(6)
+  revokedAt    DateTime? @map("revoked_at") @db.Timestamptz(6)
+  replacedById String?   @map("replaced_by") @db.Uuid
+  userAgent    String?   @map("user_agent")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user  User?      @relation(fields: [userId], references: [id])
+  admin AdminUser? @relation(fields: [adminId], references: [id])
+
+  @@index([familyId])
+  @@index([userId])
+  @@index([adminId])
+  @@map("refresh_tokens")
 }

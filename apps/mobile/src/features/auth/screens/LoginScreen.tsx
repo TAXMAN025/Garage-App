@@ -8,6 +8,8 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { AuthStackParamList } from '../../../app/navigation/types';
 import { Button, Chip, Input, Screen, Text } from '../../../components/ui';
+import { authErrorMessage, sendOtp } from '../api';
+import { useAuthStore } from '../store';
 
 /** Phone (default) or email login. Phone is typed as 10 digits; +91 is added. */
 export function LoginScreen() {
@@ -17,8 +19,9 @@ export function LoginScreen() {
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+  const role = useAuthStore((s) => s.pendingRole) ?? 'customer';
 
-  const submit = () => {
+  const submit = async () => {
     const value =
       channel === 'phone' ? `+91${phone.replace(/\D/g, '')}` : email.trim().toLowerCase();
     const parsed = (channel === 'phone' ? phoneSchema : emailSchema).safeParse(value);
@@ -32,11 +35,14 @@ export function LoginScreen() {
     }
     setError(null);
     setSending(true);
-    // Mock: the OTP "send" call. P0.5 calls POST /v1/auth/otp/send here.
-    setTimeout(() => {
-      setSending(false);
+    try {
+      await sendOtp({ channel, value: parsed.data, role });
       navigation.navigate('Otp', { channel, value: parsed.data });
-    }, 500);
+    } catch (e) {
+      setError(authErrorMessage(e, 'Could not send the code. Try again.'));
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -47,7 +53,7 @@ export function LoginScreen() {
         <Button testID="login-continue" label="Send code" loading={sending} onPress={submit} />
       }
     >
-      <Text variant="h1">Log in or sign up</Text>
+      <Text variant="h1">{role === 'mechanic' ? 'Mechanic login' : 'Log in or sign up'}</Text>
       <Text color="secondary">We'll send you a one-time code. No password needed.</Text>
       <View style={styles.tabs}>
         <Chip

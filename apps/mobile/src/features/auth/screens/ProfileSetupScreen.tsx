@@ -1,40 +1,46 @@
-import { UserRole } from '@garage/shared-types';
-import { phoneSchema } from '@garage/validation';
-import { Smartphone, UserRound } from 'lucide-react-native';
+import { UserRound } from 'lucide-react-native';
 import { useState } from 'react';
 import { Button, Input, Screen, Text } from '../../../components/ui';
-import { mockAccounts } from '../mockAccounts';
+import { authErrorMessage, updateMe } from '../api';
+import { sessionFromMe } from '../session';
 import { useAuthStore } from '../store';
 
-/** Name, plus a phone when the user signed in by email (needed before booking / KYC). */
+/** Name for a new account. Email signups verify a phone before their first booking (P1.1). */
 export function ProfileSetupScreen() {
-  const pendingRole = useAuthStore((s) => s.pendingRole);
+  const pendingUser = useAuthStore((s) => s.pendingUser);
   const identity = useAuthStore((s) => s.pendingIdentity);
   const signIn = useAuthStore((s) => s.signIn);
   const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
-  const needsPhone = identity?.channel === 'email';
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const finish = () => {
-    const next: typeof errors = {};
-    if (name.trim().length < 2) next.name = 'Enter your name';
-    if (needsPhone && phone && !phoneSchema.safeParse(`+91${phone}`).success)
-      next.phone = 'Enter a valid 10-digit number';
-    setErrors(next);
-    if (Object.keys(next).length) return;
-    // Mock signup: a new customer, or a new mechanic who hasn't started KYC yet.
-    if (pendingRole === UserRole.Mechanic) {
-      signIn({ ...mockAccounts.mechanicPending, kycStatus: 'pending', name: name.trim() });
-    } else {
-      signIn({ ...mockAccounts.customer, name: name.trim() });
+  const finish = async () => {
+    if (name.trim().length < 2) {
+      setError('Enter your name');
+      return;
+    }
+    if (!pendingUser) {
+      setError('Your session expired. Go back and log in again.');
+      return;
+    }
+    setError(null);
+    setSaving(true);
+    try {
+      const me = await updateMe(name.trim(), pendingUser);
+      signIn(sessionFromMe(me));
+    } catch (e) {
+      setError(authErrorMessage(e, 'Could not save your name. Try again.'));
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <Screen
       testID="screen-ProfileSetup"
-      footer={<Button testID="profile-setup-finish" label="Finish" onPress={finish} />}
+      footer={
+        <Button testID="profile-setup-finish" label="Finish" loading={saving} onPress={finish} />
+      }
     >
       <Text variant="h1">Tell us about you</Text>
       <Input
@@ -43,23 +49,18 @@ export function ProfileSetupScreen() {
         icon={UserRound}
         placeholder="Riya Patel"
         value={name}
-        onChangeText={setName}
-        error={errors.name}
+        onChangeText={(v) => {
+          setName(v);
+          setError(null);
+        }}
+        error={error ?? undefined}
         autoCapitalize="words"
       />
-      {needsPhone ? (
-        <Input
-          testID="profile-phone"
-          label="Mobile number (optional now)"
-          icon={Smartphone}
-          placeholder="98765 43210"
-          keyboardType="phone-pad"
-          maxLength={10}
-          value={phone}
-          onChangeText={setPhone}
-          error={errors.phone}
-          hint="Required before your first booking, for SMS updates and masked calls."
-        />
+      {identity?.channel === 'email' ? (
+        <Text variant="caption" color="secondary">
+          You'll add and verify a mobile number before your first booking, for SMS updates and
+          masked calls.
+        </Text>
       ) : null}
     </Screen>
   );

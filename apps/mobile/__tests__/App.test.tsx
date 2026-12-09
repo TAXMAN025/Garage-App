@@ -33,6 +33,7 @@ describe('auth flow', () => {
   it('rejects a bad phone number and a wrong OTP', async () => {
     await render(<App />);
     await press('onboarding-skip', 3000); // after the 1.2 s splash
+    await press('role-customer');
     await fireEvent.changeText(await screen.findByTestId('login-phone'), '12345');
     await press('login-continue');
     expect(await screen.findByText('Enter a valid 10-digit mobile number')).toBeTruthy();
@@ -48,10 +49,10 @@ describe('auth flow', () => {
   ])('signup via %s lands on %s', async (role, home) => {
     await render(<App />);
     await press('onboarding-skip', 3000); // after the 1.2 s splash
+    await press(role);
     await fireEvent.changeText(await screen.findByTestId('login-phone'), '9876543210');
     await press('login-continue');
     await fireEvent.changeText(await screen.findByTestId('otp-input'), '123456');
-    await press(role);
     await fireEvent.changeText(await screen.findByTestId('profile-name'), 'Asha Mehta');
     await press('profile-setup-finish');
     expect(await screen.findByTestId(home)).toBeTruthy();

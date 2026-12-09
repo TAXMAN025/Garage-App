@@ -30,7 +30,7 @@ export const authScreens: Registry<AuthStackParamList> = {
     title: 'Welcome',
     description: '3 slides: book help fast, see the price first, track your mechanic.',
     safeTop: true,
-    links: [{ label: 'Get started', to: 'Login', variant: 'primary' }],
+    links: [{ label: 'Get started', to: 'RolePicker', variant: 'primary' }],
   },
   Login: {
     title: 'Log in',
@@ -52,15 +52,16 @@ export const authScreens: Registry<AuthStackParamList> = {
   Otp: {
     title: 'Enter code',
     description: '6-digit code, auto-read from SMS. Dev code 123456.',
-    links: [{ label: 'Verify (new user)', to: 'RolePicker', variant: 'primary' }],
+    links: [{ label: 'Verify (new user)', to: 'ProfileSetup', variant: 'primary' }],
   },
   RolePicker: {
     title: 'How will you use Garage?',
-    description: '"I need help" or "I\'m a mechanic". Sets users.role.',
+    description: '"I need help" or "I\'m a mechanic". Picks the account to log into (users.role).',
+    links: [{ label: 'Continue', to: 'Login', variant: 'primary' }],
   },
   ProfileSetup: {
     title: 'Your details',
-    description: 'Name and (if logged in by email) a phone number to verify.',
+    description: 'Name for a new account. Email signups add a phone before their first booking.',
   },
 };
 

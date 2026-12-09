@@ -9,7 +9,7 @@ import { Text } from '../../../components/ui';
 import { useTheme } from '../../../theme';
 import { useAuthStore } from '../store';
 
-/** Signup role picker: sets users.role, then profile setup. */
+/** First step of login/signup: the role decides which account the phone or email logs into. */
 export function RolePickerScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const setPendingRole = useAuthStore((s) => s.setPendingRole);
@@ -17,7 +17,7 @@ export function RolePickerScreen() {
 
   const pick = (role: UserRole) => {
     setPendingRole(role);
-    navigation.navigate('ProfileSetup');
+    navigation.navigate('Login');
   };
 
   return (

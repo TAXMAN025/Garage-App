@@ -7,6 +7,8 @@ import { StyleSheet, View } from 'react-native';
 import type { AuthStackParamList } from '../../../app/navigation/types';
 import { Text } from '../../../components/ui';
 import { useTheme } from '../../../theme';
+import { restoreSession } from '../session';
+import { useAuthStore } from '../store';
 
 const SPLASH_MS = 1200;
 
@@ -14,10 +16,21 @@ export function SplashScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>();
   const { colors } = useTheme();
 
+  const signIn = useAuthStore((s) => s.signIn);
+
+  // Restore a stored session (refresh token in Keychain) while the logo shows; otherwise onboarding.
   useEffect(() => {
-    const t = setTimeout(() => navigation.replace('Onboarding'), SPLASH_MS);
-    return () => clearTimeout(t);
-  }, [navigation]);
+    let cancelled = false;
+    const minimum = new Promise<void>((resolve) => setTimeout(() => resolve(), SPLASH_MS));
+    void Promise.all([restoreSession(), minimum]).then(([session]) => {
+      if (cancelled) return;
+      if (session) signIn(session);
+      else navigation.replace('Onboarding');
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [navigation, signIn]);
 
   return (
     <View testID="screen-Splash" style={[styles.wrap, { backgroundColor: colors.primary }]}>

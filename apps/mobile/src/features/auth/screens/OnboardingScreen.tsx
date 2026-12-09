@@ -37,7 +37,7 @@ export function OnboardingScreen() {
   const last = index === slides.length - 1;
 
   const next = () => {
-    if (last) return navigation.replace('Login');
+    if (last) return navigation.replace('RolePicker');
     scroller.current?.scrollTo({ x: width * (index + 1), animated: true });
     setIndex(index + 1);
   };
@@ -54,7 +54,7 @@ export function OnboardingScreen() {
           variant="ghost"
           block={false}
           style={styles.skipButton}
-          onPress={() => navigation.replace('Login')}
+          onPress={() => navigation.replace('RolePicker')}
         />
       </View>
       <ScrollView
