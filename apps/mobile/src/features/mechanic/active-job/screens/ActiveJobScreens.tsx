@@ -15,7 +15,8 @@ import {
   Trash2,
   X,
 } from 'lucide-react-native';
-import { useState } from 'react';
+import { ApiError } from '@garage/api-client';
+import { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import type { MechanicStackParamList } from '../../../../app/navigation/types';
@@ -36,11 +37,16 @@ import {
   useToast,
 } from '../../../../components/ui';
 import { jobsByStatus, useJobSimulator, useMockSettings } from '../../../../mocks';
+import { env } from '../../../../config/env';
+import { isLive } from '../../../../services/dataSource';
 import { queryKeys } from '../../../../services/queryKeys';
 import { useTheme } from '../../../../theme';
 import { formatPlate } from '../../../customer/vehicles/labels';
 import { buildQuote, type PartLine, rupeesInputToPaise, useQuoteDraft } from '../quoteDraft';
-import { advanceJob, useFollowMechanicJob } from '../useMechanicJob';
+import { useAvailability } from '../../availability';
+import { MOCK_MECHANIC_POINT } from '../../dispatch/DispatchController';
+import { mechanicJobApi } from '../api';
+import { advanceJob, invalidateMechanicJob, useFollowMechanicJob } from '../useMechanicJob';
 
 type Nav = NativeStackNavigationProp<MechanicStackParamList>;
 
@@ -130,6 +136,25 @@ function PhotoStrip({
 // ── Navigate to customer ─────────────────────────────────────────────────────
 export function JobNavigateScreen() {
   const { data: job } = useFollowMechanicJob();
+  const live = isLive('dispatch');
+  const qc = useQueryClient();
+  const toast = useToast();
+  const lastFix = useAvailability((s) => s.lastFix);
+  const trip = useAvailability((s) => s.trip);
+  const setTrip = useAvailability((s) => s.setTrip);
+  const [arriving, setArriving] = useState(false);
+
+  // Dev stand-in GPS: start the simulated drive to this customer once.
+  useEffect(() => {
+    if (!live || !env.mockMechanicLocation || !job || trip?.jobId === job.id) return;
+    setTrip({
+      jobId: job.id,
+      from: useAvailability.getState().lastFix ?? MOCK_MECHANIC_POINT,
+      to: job.pickup.location,
+      startedAt: Date.now(),
+    });
+  }, [live, job, trip?.jobId, setTrip]);
+
   const openMaps = () => {
     if (!job) return;
     const { lat, lng } = job.pickup.location;
@@ -137,6 +162,33 @@ export function JobNavigateScreen() {
       `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}&travelmode=driving`,
     );
   };
+
+  const arrive = async () => {
+    if (!job) return;
+    if (!live) {
+      advanceJob(JobStatus.Arrived);
+      return;
+    }
+    setArriving(true);
+    try {
+      await mechanicJobApi.arrived(job.id);
+      await invalidateMechanicJob(qc);
+    } catch (e) {
+      toast.show(
+        e instanceof ApiError ? e.message : 'Could not mark arrived. Try again.',
+        'warning',
+      );
+    } finally {
+      setArriving(false);
+    }
+  };
+
+  const me = live
+    ? lastFix
+    : job
+      ? { lat: job.pickup.location.lat + 0.012, lng: job.pickup.location.lng + 0.008 }
+      : null;
+
   return (
     <Screen
       testID="screen-JobNavigate"
@@ -144,20 +196,23 @@ export function JobNavigateScreen() {
         <Button
           testID="job-arrived"
           label="I've arrived"
-          onPress={() => advanceJob(JobStatus.Arrived)}
+          onPress={() => void arrive()}
+          loading={arriving}
           disabled={!job}
         />
       }
     >
       <JobHeader />
-      {job ? (
-        <JobMap
-          pickup={job.pickup.location}
-          mechanic={{ lat: job.pickup.location.lat + 0.012, lng: job.pickup.location.lng + 0.008 }}
-          height={260}
-        />
-      ) : null}
+      {job ? <JobMap pickup={job.pickup.location} mechanic={me} height={260} /> : null}
       <Text variant="bodyStrong">{job?.pickup.address}</Text>
+      {job?.distanceM != null ? (
+        <Text color="secondary" testID="navigate-distance">
+          {job.distanceM >= 1000
+            ? `${(job.distanceM / 1000).toFixed(1)} km away`
+            : `${job.distanceM} m away`}
+          {job.etaMinutes ? ` · about ${job.etaMinutes} min` : ''}
+        </Text>
+      ) : null}
       {job?.issueText ? <Text color="secondary">“{job.issueText}”</Text> : null}
       <View style={styles.row}>
         <Button
@@ -186,9 +241,26 @@ export function JobNavigateScreen() {
 
 // ── Arrived: enter customer's start code ─────────────────────────────────────
 export function JobArrivedScreen() {
+  const { data: job } = useFollowMechanicJob();
+  const qc = useQueryClient();
+  const live = isLive('dispatch');
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
   const verify = (value: string) => {
+    if (live) {
+      if (!job || checking) return;
+      setChecking(true);
+      void mechanicJobApi
+        .start(job.id, value)
+        .then(() => invalidateMechanicJob(qc))
+        .catch((e: unknown) => {
+          setError(e instanceof ApiError ? e.message : 'Could not check the code. Try again.');
+          setCode('');
+        })
+        .finally(() => setChecking(false));
+      return;
+    }
     // Mock check against the customer's code; the API compares hashes (start_otp_hash).
     if (value !== jobsByStatus.accepted.startOtp) {
       setError('That code is wrong. Ask the customer to check their app.');
@@ -204,6 +276,7 @@ export function JobArrivedScreen() {
         <Button
           testID="job-start"
           label="Start job"
+          loading={checking}
           disabled={code.length < 4}
           onPress={() => verify(code)}
         />
@@ -235,15 +308,49 @@ export function JobDiagnosisScreen() {
   const navigation = useNavigation<Nav>();
   const { data: job } = useFollowMechanicJob();
   const { notes, photos, update } = useQuoteDraft();
+  const live = isLive('dispatch');
+  const toast = useToast();
+  const [saving, setSaving] = useState(false);
+
+  /** Live: upload new photos, save notes + photos on the job, then build the quote. */
+  const next = async () => {
+    if (!job) return;
+    if (!live) {
+      navigation.navigate('JobBuildQuote', { jobId: job.id });
+      return;
+    }
+    setSaving(true);
+    try {
+      const uploaded = await Promise.all(
+        photos.map(async (p) => ({
+          uri: p.uri,
+          key: p.key ?? (await mechanicJobApi.uploadPhoto(job.id, p.uri)),
+        })),
+      );
+      update({ photos: uploaded });
+      await mechanicJobApi.saveDiagnosis(job.id, {
+        notes: notes.trim(),
+        media: uploaded.map((p) => ({ fileKey: p.key })),
+      });
+      toast.show('Diagnosis saved', 'success');
+      navigation.navigate('JobBuildQuote', { jobId: job.id });
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Could not save. Try again.', 'warning');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <Screen
       testID="screen-JobDiagnosis"
       footer={
         <Button
           testID="job-build-quote"
-          label="Build quote"
+          label={live ? 'Save and build quote' : 'Build quote'}
+          loading={saving}
           disabled={notes.trim().length < 5}
-          onPress={() => job && navigation.navigate('JobBuildQuote', { jobId: job.id })}
+          onPress={() => void next()}
         />
       }
     >

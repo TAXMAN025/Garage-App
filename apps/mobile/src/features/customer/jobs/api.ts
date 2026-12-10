@@ -34,8 +34,8 @@ export function useActiveJob() {
         api: () => http.get<Job | null>('/customer/jobs/active').then((j) => j ?? null),
       }),
     placeholderData: (previous) => previous,
-    // Until socket pushes arrive (P2.5), poll the live job.
-    refetchInterval: live ? 5000 : false,
+    // JobRealtime pushes status and the mechanic's position; polling is the fallback.
+    refetchInterval: live ? 10_000 : false,
   });
 }
 

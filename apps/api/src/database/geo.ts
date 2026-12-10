@@ -377,6 +377,32 @@ export const persistOnlineLocation = async (
   return n === 1;
 };
 
+/** The Postgres copy of a mechanic's position (live position is in the location store). */
+export const mechanicPosition = async (
+  db: RawSqlClient,
+  mechanicId: string,
+): Promise<{ lat: number; lng: number; at: Date } | null> => {
+  const rows = await db.$queryRaw<{ lat: number; lng: number; at: Date }[]>`
+    SELECT ST_Y(current_location::geometry) AS lat, ST_X(current_location::geometry) AS lng,
+           location_updated_at AS at
+      FROM mechanic_profiles
+     WHERE user_id = ${mechanicId}::uuid AND current_location IS NOT NULL AND location_updated_at IS NOT NULL`;
+  return rows[0] ?? null;
+};
+
+/** One point on a job's mechanic path (disputes, ETA audit). */
+export const appendJobTrail = async (
+  db: RawSqlClient,
+  jobId: string,
+  p: LngLat,
+  at: Date,
+): Promise<void> => {
+  await db.$executeRaw`
+    INSERT INTO job_location_trail (job_id, recorded_at, location)
+    VALUES (${jobId}::uuid, ${at}, ${pointSql(p)})
+    ON CONFLICT DO NOTHING`;
+};
+
 export interface EligibleQuery {
   jobId: string;
   point: LngLat;

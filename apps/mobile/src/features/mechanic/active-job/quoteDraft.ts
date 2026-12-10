@@ -10,7 +10,8 @@ export interface PartLine {
 
 interface QuoteDraft {
   notes: string;
-  photos: { uri: string }[];
+  /** `key` once uploaded to private storage (live). */
+  photos: { uri: string; key?: string }[];
   labour: Paise;
   parts: PartLine[];
   update: (patch: Partial<Pick<QuoteDraft, 'notes' | 'photos' | 'labour' | 'parts'>>) => void;

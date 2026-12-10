@@ -1,7 +1,7 @@
 import { type Job, JobStatus } from '@garage/shared-types';
 import { CommonActions, useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useQuery } from '@tanstack/react-query';
+import { type QueryClient, useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import type { MechanicStackParamList } from '../../../app/navigation/types';
 import {
@@ -11,7 +11,7 @@ import {
   useJobSimulator,
   useMockSettings,
 } from '../../../mocks';
-import { fromSource } from '../../../services/dataSource';
+import { fromSource, isLive } from '../../../services/dataSource';
 import { http } from '../../../services/http';
 import { queryKeys } from '../../../services/queryKeys';
 import { type MechanicLiveRoute, mechanicRoutesForStatus } from './liveRoutes';
@@ -20,15 +20,30 @@ import { type MechanicLiveRoute, mechanicRoutesForStatus } from './liveRoutes';
 export function useMechanicActiveJob() {
   const status = useJobSimulator((s) => s.status);
   const booked = useJobSimulator((s) => s.booked);
+  const live = isLive('dispatch');
   return useQuery({
-    queryKey: [...queryKeys.activeJob, 'mechanic', status, booked?.service.id ?? null],
+    queryKey: live
+      ? [...queryKeys.activeJob, 'mechanic', 'live']
+      : [...queryKeys.activeJob, 'mechanic', status, booked?.service.id ?? null],
     queryFn: () =>
       fromSource<Job | null>({
+        feature: 'dispatch',
         mock: () => mockResponse(status ? { ...liveJob(status, booked), startOtp: null } : null),
-        api: () => http.get('/mechanic/jobs/active'),
+        // No current job comes back as an empty body.
+        api: async () => {
+          const j = await http.get<Job | null>('/mechanic/jobs/active');
+          return j && 'id' in j ? j : null;
+        },
       }),
     placeholderData: (previous) => previous,
+    // The socket's job:status refreshes it; polling is the fallback.
+    refetchInterval: live ? 15_000 : false,
   });
+}
+
+/** Refresh the live active job after an action. */
+export function invalidateMechanicJob(qc: QueryClient) {
+  return qc.invalidateQueries({ queryKey: [...queryKeys.activeJob, 'mechanic'] });
 }
 
 /** Move the simulated job on; mirrors POST /v1/mechanic/jobs/:id/{arrive,start,complete,...}. */

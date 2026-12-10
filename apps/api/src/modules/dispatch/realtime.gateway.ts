@@ -18,8 +18,12 @@ import { TokensService } from '../auth/tokens.service.js';
 import { JobEventsService } from '../jobs/job-events.service.js';
 import { OfferEventsService } from '../matching/offer-events.service.js';
 import { AvailabilityService } from './availability.service.js';
+import { TrackingRelayService } from './tracking-relay.service.js';
 
 export const userRoom = (userId: string) => `user:${userId}`;
+export const jobRoom = (jobId: string) => `job:${jobId}`;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 interface SocketData {
   principal?: AuthPrincipal;
@@ -28,7 +32,8 @@ interface SocketData {
 /**
  * Socket.io for the apps (path /socket.io). Clients authenticate with their access token in
  * handshake.auth.token and join a private room per user. Mechanics stream mechanic:location;
- * the server pushes job:offer, job:offer_closed and job:status.
+ * the server pushes job:offer, job:offer_closed and job:status. The customer and the assigned
+ * mechanic join a room per job (job:subscribe) for job:mechanic_location.
  *
  * @Public: the global HTTP AuthGuard reads a Bearer header that socket messages don't have.
  * Every socket is authenticated in handleConnection instead, and handlers check the role.
@@ -46,6 +51,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnModuleInit, OnMod
     private readonly availability: AvailabilityService,
     private readonly offers: OfferEventsService,
     private readonly jobEvents: JobEventsService,
+    private readonly tracking: TrackingRelayService,
   ) {}
 
   onModuleInit(): void {
@@ -62,8 +68,11 @@ export class RealtimeGateway implements OnGatewayConnection, OnModuleInit, OnMod
           this.server?.to(userRoom(e.mechanicId)).emit(SocketEvents.JobOfferClosed, payload);
         }
       }),
+      this.tracking.onLocation((p) => {
+        this.server?.to(jobRoom(p.jobId)).emit(SocketEvents.JobMechanicLocation, p);
+      }),
       this.jobEvents.subscribe((e) => {
-        const rooms = [userRoom(e.customerId)];
+        const rooms = [userRoom(e.customerId), jobRoom(e.jobId)];
         if (e.mechanicId) rooms.push(userRoom(e.mechanicId));
         this.server?.to(rooms).emit(SocketEvents.JobStatusChanged, {
           jobId: e.jobId,
@@ -116,5 +125,37 @@ export class RealtimeGateway implements OnGatewayConnection, OnModuleInit, OnMod
       this.logger.warn(`location update failed: ${String(err)}`);
       return { ok: false, error: 'invalid' };
     }
+  }
+
+  /** Join a job's room: only its customer or its assigned mechanic. */
+  @SubscribeMessage(SocketEvents.JobSubscribe)
+  async joinJob(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: unknown,
+  ): Promise<{ ok: boolean }> {
+    const principal = (client.data as SocketData).principal;
+    const jobId = (body as { jobId?: unknown } | null)?.jobId;
+    if (principal?.typ !== 'user' || typeof jobId !== 'string' || !UUID.test(jobId))
+      return { ok: false };
+    const job = await this.prisma.job.findFirst({
+      where: {
+        id: jobId,
+        OR: [{ customerId: principal.sub }, { mechanicId: principal.sub }],
+      },
+      select: { id: true },
+    });
+    if (!job) return { ok: false };
+    await client.join(jobRoom(jobId));
+    return { ok: true };
+  }
+
+  @SubscribeMessage(SocketEvents.JobUnsubscribe)
+  async leaveJob(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() body: unknown,
+  ): Promise<{ ok: boolean }> {
+    const jobId = (body as { jobId?: unknown } | null)?.jobId;
+    if (typeof jobId === 'string') await client.leave(jobRoom(jobId));
+    return { ok: true };
   }
 }

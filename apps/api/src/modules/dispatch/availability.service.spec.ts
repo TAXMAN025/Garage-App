@@ -2,7 +2,8 @@ import { ConflictException, ForbiddenException } from '@nestjs/common';
 import type { PrismaService } from '../../database/prisma.service.js';
 import { FakeClock, testEnv } from '../auth/testing.js';
 import { AvailabilityService } from './availability.service.js';
-import { MemoryLocationStore } from './location-store.js';
+import { MemoryLocationStore } from '../location/location-store.js';
+import type { TrackingRelayService } from './tracking-relay.service.js';
 
 const ID = '0190a000-0000-7000-8000-000000000001';
 const FIX = { lat: 21.1959, lng: 72.7933 };
@@ -41,13 +42,15 @@ function setup(
   };
   const clock = new FakeClock();
   const store = new MemoryLocationStore();
+  const relay = { relay: vi.fn(() => Promise.resolve()) };
   const svc = new AvailabilityService(
     prisma as unknown as PrismaService,
     store,
     clock,
     testEnv({ LOCATION_PERSIST_SECONDS: 30 }),
+    relay as unknown as TrackingRelayService,
   );
-  return { svc, state, clock, store };
+  return { svc, state, clock, store, relay };
 }
 
 describe('AvailabilityService', () => {
@@ -72,7 +75,7 @@ describe('AvailabilityService', () => {
   });
 
   it('keeps every fix live but copies to Postgres at most every 30 s', async () => {
-    const { svc, state, clock, store } = setup();
+    const { svc, state, clock, store, relay } = setup();
     await svc.setAvailability(ID, { online: true });
     expect(await svc.updateLocation(ID, FIX)).toBe('stored');
     for (let i = 0; i < 6; i++) {
@@ -81,6 +84,17 @@ describe('AvailabilityService', () => {
     }
     expect(state.persisted).toBe(1);
     expect((await store.get(ID))?.p.lat).toBeCloseTo(FIX.lat + 5 / 1000);
+    // Every stored fix is offered to the job tracking relay; only the first was a Postgres copy.
+    expect(relay.relay).toHaveBeenCalledTimes(7);
+    expect(relay.relay.mock.calls.map((c) => (c as unknown[])[3])).toEqual([
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+    ]);
     clock.advance(6000); // 30 s since the first copy
     await svc.updateLocation(ID, FIX);
     expect(state.persisted).toBe(2);

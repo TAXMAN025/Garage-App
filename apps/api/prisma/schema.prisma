@@ -468,6 +468,7 @@ model Job {
   cancelledAt    DateTime?                              @map("cancelled_at") @db.Timestamptz(6)
   cancelledBy    String?                                @map("cancelled_by") /// CHECK: customer | mechanic | admin | system
   cancelReason   String?                                @map("cancel_reason")
+  diagnosisNotes String?                                @map("diagnosis_notes") /// mechanic's findings after the start code (P2.5); quotes copy it
   finalAmount    BigInt?                                @map("final_amount") /// paise, copy of the approved quote total
   paymentMethod  String?                                @map("payment_method") /// CHECK: online | cash | wallet
   isSos          Boolean?                               @default(false) @map("is_sos")

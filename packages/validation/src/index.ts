@@ -506,3 +506,24 @@ export const deviceRegisterSchema = z
   })
   .strict();
 export type DeviceRegisterInput = z.infer<typeof deviceRegisterSchema>;
+
+// ── Mechanic job flow (P2.5) ─────────────────────────────────────────────────
+
+export const jobStartSchema = z
+  .object({ code: z.string().regex(/^\d{4}$/, 'Enter the 4-digit code') })
+  .strict();
+export type JobStartInput = z.infer<typeof jobStartSchema>;
+
+export const mechanicJobUploadSchema = z.object({ contentType: uploadContentTypeSchema }).strict();
+export type MechanicJobUploadInput = z.infer<typeof mechanicJobUploadSchema>;
+
+export const diagnosisSchema = z
+  .object({
+    notes: z.string().trim().min(5, 'Describe what you found').max(1000),
+    media: z
+      .array(z.object({ fileKey: z.string().min(1).max(300) }).strict())
+      .max(6)
+      .default([]),
+  })
+  .strict();
+export type DiagnosisInput = z.infer<typeof diagnosisSchema>;

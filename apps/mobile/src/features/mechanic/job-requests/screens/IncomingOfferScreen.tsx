@@ -14,8 +14,11 @@ import { LIVE_JOB_ID, useJobSimulator } from '../../../../mocks';
 import { useTheme } from '../../../../theme';
 import { formatPlate, vehicleTypeLabel } from '../../../customer/vehicles/labels';
 import { isLive } from '../../../../services/dataSource';
+import { queryKeys } from '../../../../services/queryKeys';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAvailability } from '../../availability';
 import { dispatchApi } from '../../dispatch/api';
+import { useQuoteDraft } from '../../active-job/quoteDraft';
 import { useIncomingOffer } from '../api';
 
 const closedMessage = {
@@ -75,6 +78,7 @@ export function IncomingOfferScreen() {
   const startBooking = useJobSimulator((s) => s.startBooking);
   const setStatus = useJobSimulator((s) => s.setStatus);
   const toast = useToast();
+  const queryClient = useQueryClient();
   const live = isLive('dispatch');
   const closed = useAvailability((s) => s.closedOffer);
   const setClosedOffer = useAvailability((s) => s.setClosedOffer);
@@ -111,8 +115,13 @@ export function IncomingOfferScreen() {
 
   const acceptLive = async (o: { id: string; job: { code: string } }) => {
     setAnswering('accept');
+    let jobId: string | null = null;
     try {
-      await dispatchApi.accept(o.id);
+      const job = await dispatchApi.accept(o.id);
+      jobId = job.id;
+      // The job screens follow the active job: give them this one before navigating.
+      queryClient.setQueryData([...queryKeys.activeJob, 'mechanic', 'live'], job);
+      useQuoteDraft.getState().reset(); // a fresh job starts with an empty diagnosis
       toast.show(`Job ${o.job.code} is yours`, 'success');
     } catch (e) {
       const code = e instanceof ApiError ? (e.body as { code?: string } | null)?.code : undefined;
@@ -126,7 +135,8 @@ export function IncomingOfferScreen() {
       );
     } finally {
       setAnswering(null);
-      navigation.goBack();
+      if (jobId) navigation.replace('JobNavigate', { jobId });
+      else navigation.goBack();
     }
   };
 

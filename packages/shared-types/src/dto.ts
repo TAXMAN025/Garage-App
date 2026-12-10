@@ -183,6 +183,10 @@ export interface Job {
   startOtp: string | null;
   etaMinutes: number | null;
   distanceM: number | null;
+  /** Mechanic's last known position while they are on the way (customer view). */
+  mechanicLocation?: { lat: number; lng: number; at: IsoDateTime } | null;
+  /** Mechanic's findings after the start code. */
+  diagnosisNotes?: string | null;
   isSos: boolean;
   parentJobId: string | null;
   createdAt: IsoDateTime;

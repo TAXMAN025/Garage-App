@@ -26,11 +26,15 @@ const statusLine: Partial<Record<Job['status'], string>> = {
   escalated: 'This needs a tow. We are finding a tow truck for you.',
 };
 
-/** Mock mechanic position: a little north-east of the pickup while en route. */
-const mechanicPoint = (job: Job) =>
-  job.status === JobStatus.Accepted
-    ? { lat: job.pickup.location.lat + 0.012, lng: job.pickup.location.lng + 0.008 }
-    : null;
+/**
+ * Mechanic marker while en route: the live position (socket job:mechanic_location, or the last
+ * one the API knows); the mock places them a little north-east of the pickup.
+ */
+const mechanicPoint = (job: Job) => {
+  if (job.status !== JobStatus.Accepted) return null;
+  if (job.mechanicLocation !== undefined) return job.mechanicLocation;
+  return { lat: job.pickup.location.lat + 0.012, lng: job.pickup.location.lng + 0.008 };
+};
 
 export function TrackingScreen() {
   const { data: job } = useFollowJobStatus();
@@ -59,6 +63,14 @@ export function TrackingScreen() {
           </Text>
         </View>
         <Text variant="h2">{statusLine[job.status] ?? job.service.name}</Text>
+        {job.status === JobStatus.Accepted && job.distanceM != null ? (
+          <Text color="secondary" testID="tracking-distance">
+            {job.distanceM >= 1000
+              ? `${(job.distanceM / 1000).toFixed(1)} km away`
+              : `${job.distanceM} m away`}
+            {job.etaMinutes ? ` · about ${job.etaMinutes} min` : ''}
+          </Text>
+        ) : null}
         {job.mechanic ? (
           <MechanicCard
             mechanic={job.mechanic}

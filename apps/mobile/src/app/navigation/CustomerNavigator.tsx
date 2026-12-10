@@ -29,6 +29,7 @@ import { HelpScreen } from '../../features/shared/help/screens/HelpScreen';
 import { NotificationsScreen } from '../../features/shared/notifications/screens/NotificationsScreen';
 import { EditProfileScreen } from '../../features/shared/settings/screens/EditProfileScreen';
 import { SettingsScreen } from '../../features/shared/settings/screens/SettingsScreen';
+import { JobRealtime } from '../../features/customer/jobs/JobRealtime';
 import { buildScreens } from './buildScreens';
 import { customerScreens, customerTabs } from './registry';
 import type { CustomerStackParamList, CustomerTabParamList } from './types';
@@ -113,21 +114,28 @@ function CustomerTabs() {
 /** Customer app: tabs plus every flow screen on one stack (modals for quote and rating). */
 export function CustomerNavigator() {
   return (
-    <Stack.Navigator screenOptions={{ headerShadowVisible: false }}>
-      <Stack.Screen name="CustomerTabs" component={CustomerTabs} options={{ headerShown: false }} />
-      {screens.map((s) => (
+    <>
+      <JobRealtime />
+      <Stack.Navigator screenOptions={{ headerShadowVisible: false }}>
         <Stack.Screen
-          key={s.name}
-          name={s.name as keyof CustomerStackParamList}
-          component={s.component}
-          options={{
-            title: bareHeader.has(s.name) ? '' : s.title,
-            presentation: s.presentation,
-            headerBackVisible: !noBack.has(s.name),
-            gestureEnabled: !noBack.has(s.name),
-          }}
+          name="CustomerTabs"
+          component={CustomerTabs}
+          options={{ headerShown: false }}
         />
-      ))}
-    </Stack.Navigator>
+        {screens.map((s) => (
+          <Stack.Screen
+            key={s.name}
+            name={s.name as keyof CustomerStackParamList}
+            component={s.component}
+            options={{
+              title: bareHeader.has(s.name) ? '' : s.title,
+              presentation: s.presentation,
+              headerBackVisible: !noBack.has(s.name),
+              gestureEnabled: !noBack.has(s.name),
+            }}
+          />
+        ))}
+      </Stack.Navigator>
+    </>
   );
 }

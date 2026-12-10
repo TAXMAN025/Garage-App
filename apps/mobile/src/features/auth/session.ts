@@ -67,9 +67,19 @@ export async function restoreSession(): Promise<Session | null> {
   }
 }
 
+const signOutListeners = new Set<() => void>();
+
+/** Run something on every sign-out (e.g. close the socket). */
+export function onSignOut(cb: () => void): () => void {
+  signOutListeners.add(cb);
+  return () => signOutListeners.delete(cb);
+}
+
 // Every sign-out path (profile, settings, dev menu, failed refresh) ends the server session too.
 useAuthStore.subscribe((state, prev) => {
-  if (!prev.session || state.session || env.useMockAuth) return;
+  if (!prev.session || state.session) return;
+  for (const cb of signOutListeners) cb();
+  if (env.useMockAuth) return;
   accessToken = null;
   void (async () => {
     const refreshToken = await tokenStorage.loadRefreshToken();

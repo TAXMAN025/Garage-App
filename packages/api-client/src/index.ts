@@ -6,6 +6,11 @@ export const SocketEvents = {
   JobOffer: 'job:offer',
   JobOfferClosed: 'job:offer_closed',
   MechanicLocation: 'mechanic:location',
+  /** Client → server: join a job's room (customer or assigned mechanic only). */
+  JobSubscribe: 'job:subscribe',
+  JobUnsubscribe: 'job:unsubscribe',
+  /** Server → job room: the assigned mechanic's position while on the way. */
+  JobMechanicLocation: 'job:mechanic_location',
 } as const;
 export type SocketEvent = (typeof SocketEvents)[keyof typeof SocketEvents];
 
@@ -13,6 +18,17 @@ export interface JobStatusChangedPayload {
   jobId: string;
   from: JobStatus | null;
   to: JobStatus;
+  at: string;
+}
+
+/** job:mechanic_location, to the job's room while the mechanic is on the way. */
+export interface JobMechanicLocationPayload {
+  jobId: string;
+  lat: number;
+  lng: number;
+  heading: number | null;
+  distanceM: number;
+  etaMinutes: number;
   at: string;
 }
 

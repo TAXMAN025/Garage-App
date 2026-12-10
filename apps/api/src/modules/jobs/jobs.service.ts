@@ -18,6 +18,7 @@ import { MAX_UPLOAD_BYTES, STORAGE, type StorageService } from '../storage/stora
 import { newJobCode } from './job-code.js';
 import { JobEventsService } from './job-events.service.js';
 import { JobStateMachine } from './job-state-machine.js';
+import { JobLiveService } from './job-live.service.js';
 import { jobInclude, toJob } from './job.mapper.js';
 
 /** A customer can have one of these at a time (matches the one_active_job_per_customer index). */
@@ -30,7 +31,7 @@ export const ACTIVE_STATUSES: JobStatus[] = [
   JobStatus.in_progress,
 ];
 /** Shown to the customer as their current job (adds "completed, awaiting payment"). */
-const CURRENT_STATUSES: JobStatus[] = [...ACTIVE_STATUSES, JobStatus.completed];
+export const CURRENT_STATUSES: JobStatus[] = [...ACTIVE_STATUSES, JobStatus.completed];
 
 const EXT: Record<JobMediaUploadInput['contentType'], string> = {
   'image/jpeg': 'jpg',
@@ -57,6 +58,7 @@ export class JobsService {
     private readonly machine: JobStateMachine,
     private readonly events: JobEventsService,
     @Inject(STORAGE) private readonly storage: StorageService,
+    private readonly live: JobLiveService,
   ) {}
 
   /** Customer cancels their booking (through the state machine; fee rules arrive with payments). */
@@ -200,7 +202,7 @@ export class JobsService {
     if (!job) throw new NotFoundException('Job not found');
     const points = (await jobPoints(this.prisma, [job.id])).get(job.id);
     if (!points) throw new NotFoundException('Job not found');
-    return toJob(job, points);
+    return toJob(job, points, await this.live.extras(job, points.pickup, 'customer'));
   }
 
   /** The customer's current job (searching → completed), or null. */

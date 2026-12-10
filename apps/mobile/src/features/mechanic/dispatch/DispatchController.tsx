@@ -1,4 +1,8 @@
-import { type JobOfferClosedPayload, SocketEvents } from '@garage/api-client';
+import {
+  type JobOfferClosedPayload,
+  type JobStatusChangedPayload,
+  SocketEvents,
+} from '@garage/api-client';
 import { formatPaise, type JobOffer, type LocationAck } from '@garage/shared-types';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
@@ -9,16 +13,31 @@ import { env } from '../../../config/env';
 import { isLive } from '../../../services/dataSource';
 import { http } from '../../../services/http';
 import { queryKeys } from '../../../services/queryKeys';
-import { useAvailability } from '../availability';
+import { acquireSocket } from '../../../services/realtime';
+import { type MockTrip, useAvailability } from '../availability';
 import { dispatchApi } from './api';
 import { dispatchNative, type NativeFix } from './native';
 import { checkPermission } from './permissions';
-import { connectSocket } from './socket';
 
 /** Seconds between fixes sent to the API (CLAUDE.md: every 3–5 s). */
 export const SEND_EVERY_MS = 4000;
 /** Dev stand-in for GPS (MOCK_MECHANIC_LOCATION): about 1 km north of the customer mock pin. */
 export const MOCK_MECHANIC_POINT = { lat: 21.2075, lng: 72.7908 };
+/** Dev: how long the simulated drive to the customer takes. */
+export const MOCK_TRIP_MS = 60_000;
+
+/** Dev stand-in position: parked, or partway along the simulated drive. */
+export function mockPosition(
+  trip: MockTrip | null,
+  now = Date.now(),
+): { lat: number; lng: number } {
+  if (!trip) return MOCK_MECHANIC_POINT;
+  const t = Math.min(1, Math.max(0, (now - trip.startedAt) / MOCK_TRIP_MS));
+  return {
+    lat: trip.from.lat + (trip.to.lat - trip.from.lat) * t,
+    lng: trip.from.lng + (trip.to.lng - trip.from.lng) * t,
+  };
+}
 
 const onOfferScreen = () => navigationRef.getCurrentRoute()?.name === 'IncomingOffer';
 
@@ -63,7 +82,7 @@ export function DispatchController() {
     if (!live || !isOnline) return;
     let stopped = false;
     let lastSent = 0;
-    const socket = connectSocket();
+    const { socket, release } = acquireSocket();
     socketRef.current = socket;
 
     const goneOffline = () => {
@@ -75,7 +94,10 @@ export function DispatchController() {
       const now = Date.now();
       if (now - lastSent < SEND_EVERY_MS - 500) return;
       lastSent = now;
-      const p = env.mockMechanicLocation ? MOCK_MECHANIC_POINT : { lat: fix.lat, lng: fix.lng };
+      const p = env.mockMechanicLocation
+        ? mockPosition(useAvailability.getState().trip)
+        : { lat: fix.lat, lng: fix.lng };
+      useAvailability.getState().setLastFix(p);
       const body = {
         ...p,
         ...(fix.accuracyM !== undefined && { accuracyM: Math.min(fix.accuracyM, 100_000) }),
@@ -121,8 +143,18 @@ export function DispatchController() {
       setClosedOffer(c);
     };
 
+    // My job changed (customer cancelled, etc.): refresh the active job screens.
+    const onStatus = (e: JobStatusChangedPayload) => {
+      void queryClient.invalidateQueries({ queryKey: [...queryKeys.activeJob, 'mechanic'] });
+      if (['cancelled', 'paid', 'escalated'].includes(e.to)) {
+        const trip = useAvailability.getState().trip;
+        if (trip?.jobId === e.jobId) useAvailability.getState().setTrip(null);
+      }
+    };
+
     socket.on(SocketEvents.JobOffer, onOffer);
     socket.on(SocketEvents.JobOfferClosed, onClosed);
+    socket.on(SocketEvents.JobStatusChanged, onStatus);
 
     const unsubscribeFix = dispatchNative.onLocation((fix) => void send(fix));
     dispatchNative.startOnline().catch(() => {
@@ -151,7 +183,8 @@ export function DispatchController() {
       unsubscribeFix();
       socket.off(SocketEvents.JobOffer, onOffer);
       socket.off(SocketEvents.JobOfferClosed, onClosed);
-      socket.disconnect();
+      socket.off(SocketEvents.JobStatusChanged, onStatus);
+      release();
       socketRef.current = null;
       void dispatchNative.stopOnline();
     };

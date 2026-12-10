@@ -6,16 +6,21 @@ import { CustomerJobsController } from './jobs.controller.js';
 import { JobEventsService } from './job-events.service.js';
 import { JobStateMachine } from './job-state-machine.js';
 import { JobsService } from './jobs.service.js';
+import { JobLiveService } from './job-live.service.js';
+import { MechanicJobsController } from './mechanic-jobs.controller.js';
+import { MechanicJobsService } from './mechanic-jobs.service.js';
 
 @Module({
   imports: [AuthModule, PricingModule],
-  controllers: [CustomerJobsController],
+  controllers: [CustomerJobsController, MechanicJobsController],
   providers: [
     { provide: CLOCK, useValue: systemClock },
     JobEventsService,
     JobStateMachine,
     JobsService,
+    JobLiveService,
+    MechanicJobsService,
   ],
-  exports: [JobsService, JobStateMachine, JobEventsService],
+  exports: [JobsService, JobStateMachine, JobEventsService, JobLiveService],
 })
 export class JobsModule {}

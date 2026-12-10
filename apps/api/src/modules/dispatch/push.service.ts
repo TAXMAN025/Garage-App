@@ -8,6 +8,7 @@ import {
 import type { DeviceRegisterInput } from '@garage/validation';
 import { CLOCK, type Clock } from '../../common/clock.js';
 import { PrismaService } from '../../database/prisma.service.js';
+import { JobEventsService, type JobStatusChanged } from '../jobs/job-events.service.js';
 import { OfferEventsService, type OfferEvent } from '../matching/offer-events.service.js';
 import { PUSH_SENDER, type PushMessage, type PushSender } from './push-sender.js';
 
@@ -19,21 +20,25 @@ import { PUSH_SENDER, type PushMessage, type PushSender } from './push-sender.js
 @Injectable()
 export class PushService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('Push');
-  private unsubscribe: (() => void) | null = null;
+  private readonly unsubscribe: (() => void)[] = [];
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly offers: OfferEventsService,
+    private readonly jobEvents: JobEventsService,
     @Inject(PUSH_SENDER) private readonly sender: PushSender,
     @Inject(CLOCK) private readonly clock: Clock,
   ) {}
 
   onModuleInit(): void {
-    this.unsubscribe = this.offers.subscribe((e) => void this.onOffer(e));
+    this.unsubscribe.push(
+      this.offers.subscribe((e) => void this.onOffer(e)),
+      this.jobEvents.subscribe((e) => this.onStatus(e)),
+    );
   }
 
   onModuleDestroy(): void {
-    this.unsubscribe?.();
+    for (const u of this.unsubscribe) u();
   }
 
   async registerDevice(userId: string, d: DeviceRegisterInput): Promise<void> {
@@ -70,6 +75,18 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         await this.prisma.userDevice.deleteMany({ where: { fcmToken: d.fcmToken } });
     }
     return sent;
+  }
+
+  /** Push backs up job:status for when the app is closed (customer always; mechanic on cancel). */
+  private async onStatus(e: JobStatusChanged): Promise<void> {
+    const msg = {
+      highPriority: true,
+      ttlSeconds: 15 * 60,
+      data: { type: 'job_status', jobId: e.jobId, status: e.to },
+    };
+    await this.sendToUser(e.customerId, msg);
+    if (e.mechanicId && e.to === 'cancelled' && e.actor.type !== 'mechanic')
+      await this.sendToUser(e.mechanicId, msg);
   }
 
   private async onOffer(e: OfferEvent): Promise<void> {

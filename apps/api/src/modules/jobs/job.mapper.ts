@@ -24,9 +24,15 @@ export type JobRow = Prisma.JobGetPayload<{ include: typeof jobInclude }>;
 export const maskPhone = (phone: string | null) =>
   phone ? `${phone.slice(0, 5)}••••••${phone.slice(-2)}` : '';
 
+/** Fields only some viewers get (the start code is for the customer only). */
+export type JobExtras = Partial<
+  Pick<Job, 'startOtp' | 'etaMinutes' | 'distanceM' | 'mechanicLocation'>
+>;
+
 export function toJob(
   j: JobRow,
   points: { pickup: { lat: number; lng: number }; drop: { lat: number; lng: number } | null },
+  extras: JobExtras = {},
 ): Job {
   return {
     id: j.id,
@@ -69,9 +75,11 @@ export function toJob(
     estimateMax: Number(j.estimateMax ?? 0),
     finalAmount: j.finalAmount === null ? null : Number(j.finalAmount),
     paymentMethod: (j.paymentMethod as PaymentMethod | null) ?? null,
-    startOtp: null, // issued on arrival (P2.5)
-    etaMinutes: null,
-    distanceM: null,
+    startOtp: extras.startOtp ?? null,
+    etaMinutes: extras.etaMinutes ?? null,
+    distanceM: extras.distanceM ?? null,
+    mechanicLocation: extras.mechanicLocation ?? null,
+    diagnosisNotes: j.diagnosisNotes,
     isSos: j.isSos === true,
     parentJobId: j.parentJobId,
     createdAt: j.createdAt.toISOString(),

@@ -5,7 +5,8 @@ import { CLOCK, type Clock } from '../../common/clock.js';
 import { ENV, type Env } from '../../config/env.js';
 import { persistOnlineLocation } from '../../database/geo.js';
 import { PrismaService } from '../../database/prisma.service.js';
-import { LOCATION_STORE, type LocationStore } from './location-store.js';
+import { LOCATION_STORE, type LocationStore } from '../location/location-store.js';
+import { TrackingRelayService } from './tracking-relay.service.js';
 
 export type LocationResult = 'stored' | 'not_online';
 
@@ -24,6 +25,7 @@ export class AvailabilityService {
     @Inject(LOCATION_STORE) private readonly store: LocationStore,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(ENV) private readonly env: Env,
+    private readonly relay: TrackingRelayService,
   ) {}
 
   async status(mechanicId: string): Promise<MechanicAvailability> {
@@ -77,6 +79,7 @@ export class AvailabilityService {
     const now = this.clock.now();
     const p = { lng: fix.lng, lat: fix.lat };
     const last = this.lastPersist.get(mechanicId);
+    let persisted = false;
     if (last === undefined || now - last >= this.env.LOCATION_PERSIST_SECONDS * 1000) {
       // The Postgres copy doubles as the online check: it only writes while is_online.
       if (!(await persistOnlineLocation(this.prisma, mechanicId, p, new Date(now)))) {
@@ -85,8 +88,10 @@ export class AvailabilityService {
         return 'not_online';
       }
       this.lastPersist.set(mechanicId, now);
+      persisted = true;
     }
     await this.store.set(mechanicId, p, now);
+    await this.relay.relay(mechanicId, p, fix.heading ?? null, persisted);
     return 'stored';
   }
 
