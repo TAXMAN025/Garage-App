@@ -3,7 +3,7 @@
 import { LogOut } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ROLE_LABEL } from '@/lib/roles';
-import { useSession, writeSession } from '@/lib/session';
+import { logout, useSession } from '@/lib/session';
 import { Button } from './ui';
 
 export function Topbar() {
@@ -11,7 +11,9 @@ export function Topbar() {
   const router = useRouter();
   return (
     <header className="flex h-16 items-center justify-between border-b border-border bg-bgCard px-g6">
-      <span className="text-caption text-textSecondary">Surat · mock data (USE_MOCKS)</span>
+      <span className="text-caption text-textSecondary">
+        Surat · KYC, people, catalogue, pricing and zones are live; other pages use mock data
+      </span>
       {session ? (
         <div className="flex items-center gap-g3">
           <div className="flex flex-col items-end">
@@ -22,8 +24,8 @@ export function Topbar() {
             variant="ghost"
             size="sm"
             aria-label="Log out"
-            onClick={() => {
-              writeSession(null);
+            onClick={async () => {
+              await logout();
               router.replace('/login');
             }}
           >

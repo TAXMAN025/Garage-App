@@ -1,24 +1,41 @@
 'use client';
 
-import type { AdminRole } from '@garage/shared-types';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Button, Field, inputClass } from '@/components/ui';
-import { admins } from '@/lib/mocks/data';
-import { ROLE_LABEL } from '@/lib/roles';
-import { writeSession } from '@/lib/session';
+import { reloadSession } from '@/lib/session';
 
+/** Staff login: email + password checked by the API (argon2id); tokens land in httpOnly cookies. */
 export function LoginForm() {
   const router = useRouter();
-  const [email, setEmail] = useState('founder@garage.app');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const signIn = (asEmail: string) => {
-    const admin = admins.find((a) => a.email === asEmail && a.active);
-    if (!admin) return setError('No active admin with that email');
-    writeSession({ name: admin.name, email: admin.email, role: admin.role });
-    router.replace('/');
+  const submit = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { message?: string };
+        setError(
+          res.status === 429
+            ? 'Too many attempts. Try again in a few minutes.'
+            : (data.message ?? 'Login failed'),
+        );
+        return;
+      }
+      reloadSession();
+      router.replace('/');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -26,8 +43,7 @@ export function LoginForm() {
       className="flex flex-col gap-g4"
       onSubmit={(e) => {
         e.preventDefault();
-        if (password.length < 6) return setError('Password must be at least 6 characters');
-        signIn(email.trim().toLowerCase());
+        void submit();
       }}
     >
       <Field label="Email">
@@ -40,7 +56,7 @@ export function LoginForm() {
           required
         />
       </Field>
-      <Field label="Password" hint="Mock: any 6+ characters">
+      <Field label="Password">
         <input
           className={inputClass}
           type="password"
@@ -50,29 +66,14 @@ export function LoginForm() {
           required
         />
       </Field>
-      {error ? <p className="text-caption text-danger">{error}</p> : null}
-      <Button type="submit">Log in</Button>
-      {process.env.NODE_ENV !== 'production' ? (
-        <div className="flex flex-col gap-g2 border-t border-border pt-g4">
-          <span className="text-overline uppercase text-textSecondary">Dev · sign in as</span>
-          <div className="flex flex-wrap gap-g2">
-            {(['super_admin', 'ops', 'support', 'finance'] as AdminRole[]).map((role) => {
-              const a = admins.find((x) => x.role === role && x.active);
-              return a ? (
-                <Button
-                  key={role}
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => signIn(a.email)}
-                >
-                  {ROLE_LABEL[role]}
-                </Button>
-              ) : null;
-            })}
-          </div>
-        </div>
+      {error ? (
+        <p role="alert" className="text-caption text-danger">
+          {error}
+        </p>
       ) : null}
+      <Button type="submit" disabled={busy}>
+        {busy ? 'Logging in…' : 'Log in'}
+      </Button>
     </form>
   );
 }

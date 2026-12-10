@@ -1,58 +1,87 @@
 'use client';
 
-import type { GeoPoint } from '@garage/shared-types';
+import type { AdminZone, GeoPoint, GeoJsonMultiPolygon } from '@garage/shared-types';
 import { useState } from 'react';
+import { LoadState } from '@/components/Loading';
 import { useNotice } from '@/components/Notice';
 import { SuratMap } from '@/components/SuratMap';
 import { Button, Card, Field, inputClass, PageHeader, StatusPill } from '@/components/ui';
-import { zones as initial } from '@/lib/mocks/data';
-import type { ZoneRow } from '@/lib/mocks/types';
+import { api, useApi } from '@/lib/api';
+import { useSession } from '@/lib/session';
+
+/** Outer ring of the first polygon, as map points (GeoJSON is [lng, lat], closed). */
+const toPoints = (b: GeoJsonMultiPolygon): GeoPoint[] =>
+  (b.coordinates[0]?.[0] ?? []).slice(0, -1).map(([lng, lat]) => ({ lat, lng }));
+
+/** Clicked points → closed GeoJSON MultiPolygon for PostGIS. */
+const toGeoJson = (points: GeoPoint[]): GeoJsonMultiPolygon => {
+  const ring = points.map((p) => [p.lng, p.lat] as [number, number]);
+  const first = ring[0];
+  return { type: 'MultiPolygon', coordinates: [[first ? [...ring, first] : ring]] };
+};
 
 export default function ZonesPage() {
   const notice = useNotice();
-  const [zones, setZones] = useState<ZoneRow[]>(initial);
+  const session = useSession();
+  const canEdit = session?.role === 'ops' || session?.role === 'super_admin';
+  const zones = useApi<AdminZone[]>('/admin/zones');
   const [drawing, setDrawing] = useState<GeoPoint[] | null>(null);
   const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
 
-  const save = () => {
+  const run = async (fn: () => Promise<unknown>, message: string) => {
+    setBusy(true);
+    try {
+      await fn();
+      notice.show(message);
+      zones.reload();
+      return true;
+    } catch (e) {
+      notice.show((e as Error).message, 'danger');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const save = async () => {
     if (!drawing || drawing.length < 3)
       return notice.show('Click at least 3 points on the map', 'danger');
-    if (!name.trim()) return notice.show('Name the zone', 'danger');
-    setZones([
-      ...zones,
-      {
-        id: `zone-${Date.now()}`,
-        name: name.trim(),
-        city: 'Surat',
-        active: false,
-        matchRadiusM: 5000,
-        maxRadiusM: 15000,
-        polygon: drawing,
-        onlineMechanics: 0,
-      },
-    ]);
-    setDrawing(null);
-    setName('');
-    notice.show('Zone saved as inactive. Activate it when prices are set.');
+    if (name.trim().length < 2) return notice.show('Name the zone', 'danger');
+    const ok = await run(
+      () =>
+        api('/admin/zones', {
+          method: 'POST',
+          body: { city: 'Surat', name: name.trim(), boundary: toGeoJson(drawing) },
+        }),
+      'Zone saved as inactive. Set its prices, then activate it.',
+    );
+    if (ok) {
+      setDrawing(null);
+      setName('');
+    }
   };
 
   return (
     <>
       <PageHeader
         title="Zones"
-        description="Service areas. Jobs outside every active zone can't be booked."
-        actions={drawing ? null : <Button onClick={() => setDrawing([])}>Draw new zone</Button>}
+        description="Service areas, stored as PostGIS polygons. Jobs outside every active zone can't be booked."
+        actions={
+          canEdit && !drawing ? <Button onClick={() => setDrawing([])}>Draw new zone</Button> : null
+        }
       />
       {notice.node}
+      <LoadState loading={zones.loading} error={zones.error} onRetry={zones.reload} />
       <div className="grid gap-g4 lg:grid-cols-[2fr_1fr]">
         <Card title={drawing ? `Drawing · ${drawing.length} point(s)` : 'Map'}>
           <SuratMap
             height={520}
-            polygons={zones.map((z) => ({
+            polygons={(zones.data ?? []).map((z) => ({
               id: z.id,
-              points: z.polygon,
+              points: toPoints(z.boundary),
               label: z.name,
-              active: z.active,
+              active: z.isActive,
             }))}
             drawing={drawing ?? undefined}
             onDraw={drawing ? setDrawing : undefined}
@@ -67,7 +96,9 @@ export default function ZonesPage() {
                   placeholder="Surat North"
                 />
               </Field>
-              <Button onClick={save}>Save zone</Button>
+              <Button onClick={() => void save()} disabled={busy}>
+                Save zone
+              </Button>
               <Button
                 variant="secondary"
                 onClick={() => setDrawing(drawing.slice(0, -1))}
@@ -88,27 +119,36 @@ export default function ZonesPage() {
         </Card>
         <Card title="All zones">
           <ul className="flex flex-col gap-g2">
-            {zones.map((z) => (
+            {(zones.data ?? []).map((z) => (
               <li key={z.id} className="flex flex-col gap-g1 rounded-sm border border-border p-g3">
                 <span className="flex items-center justify-between">
                   <span className="text-bodyStrong">{z.name}</span>
-                  <StatusPill status={z.active ? 'active' : 'inactive'} />
+                  <StatusPill status={z.isActive ? 'active' : 'inactive'} />
                 </span>
                 <span className="text-caption text-textSecondary">
-                  Match radius {z.matchRadiusM / 1000} km → max {z.maxRadiusM / 1000} km ·{' '}
-                  {z.onlineMechanics} online · {z.polygon.length} points
+                  {z.city} · {z.areaKm2} km² · match {z.matchRadiusM / 1000} km → max{' '}
+                  {z.maxRadiusM / 1000} km · {toPoints(z.boundary).length} points
                 </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="self-start"
-                  onClick={() => {
-                    setZones(zones.map((x) => (x.id === z.id ? { ...x, active: !x.active } : x)));
-                    notice.show(`${z.name} ${z.active ? 'deactivated' : 'activated'}`, 'info');
-                  }}
-                >
-                  {z.active ? 'Deactivate' : 'Activate'}
-                </Button>
+                {canEdit ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="self-start"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        () =>
+                          api(`/admin/zones/${z.id}`, {
+                            method: 'PATCH',
+                            body: { isActive: !z.isActive },
+                          }),
+                        `${z.name} ${z.isActive ? 'deactivated' : 'activated'}`,
+                      )
+                    }
+                  >
+                    {z.isActive ? 'Deactivate' : 'Activate'}
+                  </Button>
+                ) : null}
               </li>
             ))}
           </ul>

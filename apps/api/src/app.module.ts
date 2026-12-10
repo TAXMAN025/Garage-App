@@ -1,8 +1,11 @@
 import { Module } from '@nestjs/common';
+import { APP_FILTER } from '@nestjs/core';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
+import { DatabaseUnavailableFilter } from './common/database-unavailable.filter.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { CustomerModule } from './modules/customer/customer.module.js';
 import { MechanicModule } from './modules/mechanic/mechanic.module.js';
@@ -18,8 +21,9 @@ import { StorageModule } from './modules/storage/storage.module.js';
     CustomerModule,
     StorageModule,
     MechanicModule,
+    AdminModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [AppService, { provide: APP_FILTER, useClass: DatabaseUnavailableFilter }],
 })
 export class AppModule {}

@@ -11,7 +11,8 @@ export interface AdminSession {
 }
 
 /**
- * Mock admin session in a cookie (P0.5 replaces it with email + password → httpOnly JWT).
+ * Display copy of the admin session (name, email, role), set by /api/auth/login next to the
+ * httpOnly token cookies. It only drives the UI (sidebar, RoleGate); the API checks the token.
  * Read on the client so pages stay static under Cache Components.
  */
 function readCookie(): AdminSession | null {
@@ -33,12 +34,21 @@ function snapshot() {
   return cached;
 }
 
+/** Re-read the cookie after login, or forget it after logout (the server clears the cookies). */
 export function writeSession(session: AdminSession | null) {
-  document.cookie = session
-    ? `${SESSION_COOKIE}=${encodeURIComponent(JSON.stringify(session))}; path=/; max-age=${60 * 60 * 8}; samesite=lax`
-    : `${SESSION_COOKIE}=; path=/; max-age=0`;
-  cached = session;
+  if (!session) document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0`;
+  cached = session ?? null;
   listeners.forEach((l) => l());
+}
+
+export function reloadSession() {
+  cached = readCookie();
+  listeners.forEach((l) => l());
+}
+
+export async function logout() {
+  await fetch('/api/auth/logout', { method: 'POST' }).catch(() => undefined);
+  writeSession(null);
 }
 
 const SessionContext = createContext<AdminSession | null>(null);

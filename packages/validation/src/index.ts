@@ -227,3 +227,172 @@ export const kycSubmitSchema = z
   })
   .strict();
 export type KycSubmitInput = z.infer<typeof kycSubmitSchema>;
+
+// ── Admin (P1.3) ─────────────────────────────────────────────────────────────
+
+const paise = z.number().int().min(0).max(10_000_000_00); // up to ₹1 crore
+
+export const adminListQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(25),
+});
+
+export const adminMechanicsQuerySchema = adminListQuerySchema.extend({
+  kycStatus: z.enum(['pending', 'submitted', 'approved', 'rejected', 'suspended']).optional(),
+});
+
+/** Per-document KYC decisions. Rejections need a reason the mechanic will see. */
+export const kycDecisionSchema = z
+  .object({
+    decisions: z
+      .array(
+        z
+          .object({
+            documentId: z.uuid(),
+            status: z.enum(['approved', 'rejected']),
+            reason: z.string().trim().min(3).max(200).optional(),
+          })
+          .strict()
+          .refine((d) => d.status === 'approved' || !!d.reason, {
+            message: 'A rejection needs a reason',
+            path: ['reason'],
+          }),
+      )
+      .min(1),
+  })
+  .strict();
+export type KycDecisionInput = z.infer<typeof kycDecisionSchema>;
+
+export const userStatusUpdateSchema = z.object({ status: z.enum(['active', 'blocked']) }).strict();
+
+export const issueQuestionSchema = z.object({
+  id: z.string().min(1).max(40),
+  label: z.string().min(1).max(120),
+  options: z.array(z.string().min(1).max(60)).min(2).max(10),
+});
+
+export const serviceCreateSchema = z
+  .object({
+    code: z.string().regex(/^[a-z][a-z0-9_]{2,40}$/, 'lower_snake_case code'),
+    name: z.string().trim().min(2).max(60),
+    description: z.string().trim().max(300).nullable().default(null),
+    isActive: z.boolean().default(false),
+    sortOrder: z.number().int().min(0).max(999).nullable().default(null),
+    needsEquipmentId: z.uuid().nullable().default(null),
+    skillIds: z.array(z.uuid()).min(1),
+    issueQuestions: z.array(issueQuestionSchema).max(10).default([]),
+  })
+  .strict();
+export type ServiceCreateInput = z.infer<typeof serviceCreateSchema>;
+
+export const serviceUpdateSchema = serviceCreateSchema
+  .omit({ code: true })
+  .partial()
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+export type ServiceUpdateInput = z.infer<typeof serviceUpdateSchema>;
+
+const priceFields = {
+  visitFee: paise,
+  labourMin: paise,
+  labourMax: paise,
+  perKmFee: paise.default(0),
+  commissionPct: z.number().min(0).max(100),
+};
+
+/** Upsert prices by (service, zone, vehicle type). Amounts are integer paise. */
+export const pricesUpsertSchema = z
+  .array(
+    z
+      .object({
+        serviceId: z.uuid(),
+        zoneId: z.uuid(),
+        vehicleType: vehicleTypeSchema,
+        ...priceFields,
+      })
+      .strict()
+      .refine((p) => p.labourMax >= p.labourMin, {
+        message: 'Labour max must be at least labour min',
+        path: ['labourMax'],
+      }),
+  )
+  .min(1)
+  .max(200);
+export type PricesUpsertInput = z.infer<typeof pricesUpsertSchema>;
+
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Time as HH:MM');
+
+const surchargeBase = z
+  .object({
+    zoneId: z.uuid().nullable().default(null),
+    type: z.enum(['night', 'highway', 'peak', 'holiday']),
+    amount: paise.nullable().default(null),
+    percent: z.number().min(0).max(100).nullable().default(null),
+    startsAt: hhmm.nullable().default(null),
+    endsAt: hhmm.nullable().default(null),
+    isActive: z.boolean().default(true),
+  })
+  .strict();
+
+export const surchargeCreateSchema = surchargeBase
+  .refine(
+    (s) => (s.amount === null) !== (s.percent === null),
+    'Set either a flat amount or a percent',
+  )
+  .refine(
+    (s) => s.type !== 'night' || (s.startsAt !== null && s.endsAt !== null),
+    'A night surcharge needs a time window',
+  );
+export type SurchargeCreateInput = z.infer<typeof surchargeCreateSchema>;
+
+export const surchargeUpdateSchema = surchargeBase
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+export type SurchargeUpdateInput = z.infer<typeof surchargeUpdateSchema>;
+
+const position = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
+export const geoJsonMultiPolygonSchema = z.object({
+  type: z.literal('MultiPolygon'),
+  coordinates: z
+    .array(
+      z
+        .array(
+          z
+            .array(position)
+            .min(4)
+            .refine((ring) => {
+              const a = ring[0];
+              const b = ring[ring.length - 1];
+              return !!a && !!b && a[0] === b[0] && a[1] === b[1];
+            }, 'Each ring must be closed'),
+        )
+        .min(1),
+    )
+    .min(1),
+});
+
+export const zoneCreateSchema = z
+  .object({
+    city: z.string().trim().min(2).max(60),
+    name: z.string().trim().min(2).max(60),
+    boundary: geoJsonMultiPolygonSchema,
+    matchRadiusM: z.number().int().min(500).max(50_000).default(5000),
+    maxRadiusM: z.number().int().min(500).max(100_000).default(15000),
+    isActive: z.boolean().default(false),
+  })
+  .strict()
+  .refine((z) => z.maxRadiusM >= z.matchRadiusM, 'Max radius must be at least the match radius');
+export type ZoneCreateInput = z.infer<typeof zoneCreateSchema>;
+
+export const zoneUpdateSchema = z
+  .object({
+    name: z.string().trim().min(2).max(60).optional(),
+    boundary: geoJsonMultiPolygonSchema.optional(),
+    matchRadiusM: z.number().int().min(500).max(50_000).optional(),
+    maxRadiusM: z.number().int().min(500).max(100_000).optional(),
+    isActive: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+export type ZoneUpdateInput = z.infer<typeof zoneUpdateSchema>;

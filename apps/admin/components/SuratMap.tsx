@@ -7,7 +7,7 @@ import { useState } from 'react';
  * Lightweight SVG map of Surat (lat/lng → x/y, no tiles). Stands in for Google Maps until
  * GOOGLE_MAPS_API_KEY is configured; same props shape so it can be swapped.
  */
-const BOX = { minLat: 21.11, maxLat: 21.25, minLng: 72.75, maxLng: 72.91 };
+const BOX = { minLat: 21.03, maxLat: 21.29, minLng: 72.68, maxLng: 72.96 };
 const W = 640;
 const H = 520;
 

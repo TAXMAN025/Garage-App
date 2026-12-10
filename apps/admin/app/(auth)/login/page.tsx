@@ -11,9 +11,7 @@ export default function LoginPage() {
             G
           </span>
           <h1 className="text-h1">Garage Admin</h1>
-          <p className="text-textSecondary">
-            Staff sign-in. Email and password; real auth arrives in P0.5.
-          </p>
+          <p className="text-textSecondary">Staff sign-in with your email and password.</p>
         </div>
         <LoginForm />
       </div>

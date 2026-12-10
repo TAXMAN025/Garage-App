@@ -11,8 +11,8 @@ import type { AuthPrincipal } from '../auth/auth.types.js';
 import { CurrentUser, Roles } from '../auth/decorators.js';
 import { KycService } from './kyc.service.js';
 
-/** Skills and equipment to choose from (KYC, profile edit). */
-@Roles('customer', 'mechanic')
+/** Skills and equipment to choose from (KYC, profile edit, admin service editor). */
+@Roles('customer', 'mechanic', 'admin')
 @Controller('catalogue')
 export class CatalogueController {
   constructor(private readonly kyc: KycService) {}

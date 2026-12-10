@@ -224,3 +224,96 @@ export const updateAddress = async (
     RETURNING id, label, address_line, ST_X(location::geometry) AS lng, ST_Y(location::geometry) AS lat`;
   return rows[0] ? toAddress(rows[0]) : null;
 };
+
+// ---------------------------------------------------------------------------------------------------
+// Zones (admin)
+// ---------------------------------------------------------------------------------------------------
+
+export interface ZoneRow {
+  id: string;
+  city: string;
+  name: string;
+  boundary: GeoJsonMultiPolygon;
+  matchRadiusM: number;
+  maxRadiusM: number;
+  isActive: boolean;
+  areaKm2: number;
+}
+
+type RawZone = {
+  id: string;
+  city: string;
+  name: string;
+  boundary: string;
+  match_radius_m: number;
+  max_radius_m: number;
+  is_active: boolean | null;
+  area_km2: number;
+};
+
+const toZone = (r: RawZone): ZoneRow => ({
+  id: r.id,
+  city: r.city,
+  name: r.name,
+  boundary: JSON.parse(r.boundary) as GeoJsonMultiPolygon,
+  matchRadiusM: r.match_radius_m,
+  maxRadiusM: r.max_radius_m,
+  isActive: r.is_active !== false,
+  areaKm2: Number(r.area_km2),
+});
+
+const zoneColumns = Prisma.sql`id, city, name, ST_AsGeoJSON(boundary, 6) AS boundary, match_radius_m, max_radius_m,
+  is_active, round((ST_Area(boundary) / 1e6)::numeric, 1)::float8 AS area_km2`;
+
+export const listZones = async (db: RawSqlClient): Promise<ZoneRow[]> => {
+  const rows = await db.$queryRaw<RawZone[]>`SELECT ${zoneColumns} FROM zones ORDER BY city, name`;
+  return rows.map(toZone);
+};
+
+export const getZone = async (db: RawSqlClient, id: string): Promise<ZoneRow | null> => {
+  const rows = await db.$queryRaw<
+    RawZone[]
+  >`SELECT ${zoneColumns} FROM zones WHERE id = ${id}::uuid`;
+  return rows[0] ? toZone(rows[0]) : null;
+};
+
+export const insertZone = async (db: RawSqlClient, zone: Required<ZoneInput>): Promise<ZoneRow> => {
+  const rows = await db.$queryRaw<RawZone[]>`
+    INSERT INTO zones (city, name, boundary, match_radius_m, max_radius_m, is_active)
+    VALUES (${zone.city}, ${zone.name}, ${multiPolygonSql(zone.boundary)}, ${zone.matchRadiusM},
+            ${zone.maxRadiusM}, ${zone.isActive})
+    RETURNING ${zoneColumns}`;
+  if (!rows[0]) throw new Error('Zone insert returned no row');
+  return toZone(rows[0]);
+};
+
+/** Patch a zone; the boundary is rewritten only when given. Rejects self-intersecting shapes. */
+export const updateZone = async (
+  db: RawSqlClient,
+  id: string,
+  patch: Partial<Omit<ZoneInput, 'city'>>,
+): Promise<ZoneRow | null> => {
+  const boundary = patch.boundary ? multiPolygonSql(patch.boundary) : Prisma.sql`boundary`;
+  const keep = (col: string) => Prisma.raw(col);
+  const rows = await db.$queryRaw<RawZone[]>`
+    UPDATE zones SET
+      name = ${patch.name === undefined ? keep('name') : Prisma.sql`${patch.name}`},
+      boundary = ${boundary},
+      match_radius_m = ${patch.matchRadiusM === undefined ? keep('match_radius_m') : Prisma.sql`${patch.matchRadiusM}`},
+      max_radius_m = ${patch.maxRadiusM === undefined ? keep('max_radius_m') : Prisma.sql`${patch.maxRadiusM}`},
+      is_active = ${patch.isActive === undefined ? keep('is_active') : Prisma.sql`${patch.isActive}`},
+      updated_at = now()
+    WHERE id = ${id}::uuid
+    RETURNING ${zoneColumns}`;
+  return rows[0] ? toZone(rows[0]) : null;
+};
+
+/** True when the shape is a valid polygon (no self-intersections). */
+export const isValidBoundary = async (
+  db: RawSqlClient,
+  shape: GeoJsonMultiPolygon,
+): Promise<boolean> => {
+  const rows = await db.$queryRaw<{ ok: boolean }[]>`
+    SELECT ST_IsValid(ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(shape)}), 4326)) AS ok`;
+  return rows[0]?.ok === true;
+};

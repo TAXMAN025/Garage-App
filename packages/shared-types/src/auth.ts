@@ -1,5 +1,6 @@
+import type { AdminMe } from './admin';
 import type { IsoDateTime } from './dto';
-import type { AdminRole, KycStatus, UserRole } from './enums';
+import type { KycStatus, UserRole } from './enums';
 
 /** The signed-in app user, as returned by POST /v1/auth/otp/verify and GET /v1/me. */
 export interface Me {
@@ -34,13 +35,6 @@ export interface OtpVerifyResult extends AuthTokens {
   user: Me;
   /** True when this verify created the account; the app shows profile setup. */
   isNewUser: boolean;
-}
-
-export interface AdminMe {
-  id: string;
-  email: string;
-  name: string | null;
-  role: AdminRole;
 }
 
 export interface AdminLoginResult extends AuthTokens {
