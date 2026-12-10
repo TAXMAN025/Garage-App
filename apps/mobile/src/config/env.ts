@@ -25,7 +25,9 @@ export const env = {
    * Dev only: report a fixed Surat point instead of the phone's GPS while online, so testing never
    * stores a tester's real location and matching works from anywhere.
    */
-  mockMechanicLocation: (Config.MOCK_MECHANIC_LOCATION ?? 'false') === 'true' && __DEV__,
+  mockMechanicLocation:
+    (Config.MOCK_MECHANIC_LOCATION ?? 'false') === 'true' &&
+    (__DEV__ || Config.APP_ENV === 'standalone'),
   googleMapsApiKey: Config.GOOGLE_MAPS_API_KEY ?? '',
   razorpayKeyId: Config.RAZORPAY_KEY_ID ?? '',
 } as const;
