@@ -3,7 +3,7 @@ import { space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Bike, Car, Truck } from 'lucide-react-native';
-import { View } from 'react-native';
+import { Alert, StyleSheet, View } from 'react-native';
 import type { CustomerStackParamList } from '../../../../app/navigation/types';
 import {
   Button,
@@ -57,25 +57,48 @@ export function VehiclesScreen() {
                 title={`${v.brand} ${v.model}`}
                 subtitle={`${formatPlate(v.plateNumber)} · ${vehicleTypeLabel[v.type]}`}
                 right={v.isDefault ? <StatusPill tone="completed" label="Default" /> : undefined}
-                onPress={
-                  v.isDefault
-                    ? undefined
-                    : () =>
-                        setDefault.mutate(v.id, {
-                          onSuccess: () => toast.show(`${v.model} is now your default`, 'success'),
-                        })
-                }
+                onPress={() => navigation.navigate('AddVehicle', { vehicleId: v.id })}
               />
-              {!v.isDefault ? (
+              <View style={styles.actions}>
+                {!v.isDefault ? (
+                  <Button
+                    testID={`vehicle-make-default-${v.id}`}
+                    label="Make default"
+                    variant="ghost"
+                    block={false}
+                    onPress={() =>
+                      setDefault.mutate(v.id, {
+                        onSuccess: () => toast.show(`${v.model} is now your default`, 'success'),
+                        onError: (e) => toast.show(e.message, 'danger'),
+                      })
+                    }
+                  />
+                ) : null}
                 <Button
+                  testID={`vehicle-remove-${v.id}`}
                   label="Remove"
                   variant="ghost"
                   block={false}
                   onPress={() =>
-                    remove.mutate(v.id, { onSuccess: () => toast.show('Vehicle removed') })
+                    Alert.alert(
+                      'Remove vehicle?',
+                      `${v.brand} ${v.model} will be removed from your garage.`,
+                      [
+                        { text: 'Cancel', style: 'cancel' },
+                        {
+                          text: 'Remove',
+                          style: 'destructive',
+                          onPress: () =>
+                            remove.mutate(v.id, {
+                              onSuccess: () => toast.show('Vehicle removed'),
+                              onError: (e) => toast.show(e.message, 'danger'),
+                            }),
+                        },
+                      ],
+                    )
                   }
                 />
-              ) : null}
+              </View>
             </View>
           ))
         }
@@ -83,3 +106,5 @@ export function VehiclesScreen() {
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({ actions: { flexDirection: 'row', gap: space[2] } });

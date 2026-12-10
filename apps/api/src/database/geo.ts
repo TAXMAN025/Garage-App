@@ -153,3 +153,74 @@ export const insertJob = async (db: RawSqlClient, job: NewJobRow): Promise<strin
   if (!row) throw new Error(`Job insert returned no row: ${job.code}`);
   return row.id;
 };
+
+// ---------------------------------------------------------------------------------------------------
+// Saved addresses
+// ---------------------------------------------------------------------------------------------------
+
+export interface AddressRow {
+  id: string;
+  label: string | null;
+  addressLine: string;
+  location: LngLat;
+}
+
+type RawAddress = {
+  id: string;
+  label: string | null;
+  address_line: string;
+  lng: number;
+  lat: number;
+};
+const toAddress = (r: RawAddress): AddressRow => ({
+  id: r.id,
+  label: r.label,
+  addressLine: r.address_line,
+  location: { lng: r.lng, lat: r.lat },
+});
+
+/** A customer's saved addresses (not deleted), oldest first. */
+export const listAddresses = async (
+  db: RawSqlClient,
+  customerId: string,
+): Promise<AddressRow[]> => {
+  const rows = await db.$queryRaw<RawAddress[]>`
+    SELECT id, label, address_line, ST_X(location::geometry) AS lng, ST_Y(location::geometry) AS lat
+      FROM saved_addresses
+     WHERE customer_id = ${customerId}::uuid AND deleted_at IS NULL
+     ORDER BY created_at`;
+  return rows.map(toAddress);
+};
+
+export const insertAddress = async (
+  db: RawSqlClient,
+  customerId: string,
+  a: { label: string | null; addressLine: string; location: LngLat },
+): Promise<AddressRow> => {
+  const rows = await db.$queryRaw<RawAddress[]>`
+    INSERT INTO saved_addresses (customer_id, label, address_line, location)
+    VALUES (${customerId}::uuid, ${a.label}, ${a.addressLine}, ${pointSql(a.location)})
+    RETURNING id, label, address_line, ST_X(location::geometry) AS lng, ST_Y(location::geometry) AS lat`;
+  const row = rows[0];
+  if (!row) throw new Error('Address insert returned no row');
+  return toAddress(row);
+};
+
+/** Update the given fields of a customer's own address. Returns null if it doesn't exist or isn't theirs. */
+export const updateAddress = async (
+  db: RawSqlClient,
+  customerId: string,
+  id: string,
+  patch: { label?: string | null; addressLine?: string; location?: LngLat },
+): Promise<AddressRow | null> => {
+  const location = patch.location ? pointSql(patch.location) : Prisma.sql`location`;
+  const label = patch.label === undefined ? Prisma.sql`label` : Prisma.sql`${patch.label}`;
+  const line =
+    patch.addressLine === undefined ? Prisma.sql`address_line` : Prisma.sql`${patch.addressLine}`;
+  const rows = await db.$queryRaw<RawAddress[]>`
+    UPDATE saved_addresses
+       SET label = ${label}, address_line = ${line}, location = ${location}, updated_at = now()
+     WHERE id = ${id}::uuid AND customer_id = ${customerId}::uuid AND deleted_at IS NULL
+    RETURNING id, label, address_line, ST_X(location::geometry) AS lng, ST_Y(location::geometry) AS lat`;
+  return rows[0] ? toAddress(rows[0]) : null;
+};

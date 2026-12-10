@@ -2,8 +2,10 @@ import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Briefcase, House, MapPin } from 'lucide-react-native';
 import type { CustomerStackParamList } from '../../../../app/navigation/types';
-import { Button, ListRow, QueryState, Screen } from '../../../../components/ui';
-import { useAddresses } from '../api';
+import { space } from '@garage/ui-tokens';
+import { Alert, StyleSheet, View } from 'react-native';
+import { Button, ListRow, QueryState, Screen, useToast } from '../../../../components/ui';
+import { useAddresses, useDeleteAddress } from '../api';
 
 export const addressIcon = (label: string | null) =>
   label?.toLowerCase() === 'home' ? House : label?.toLowerCase() === 'work' ? Briefcase : MapPin;
@@ -11,6 +13,8 @@ export const addressIcon = (label: string | null) =>
 export function AddressesScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<CustomerStackParamList>>();
   const addresses = useAddresses();
+  const remove = useDeleteAddress();
+  const toast = useToast();
   return (
     <Screen
       testID="screen-Addresses"
@@ -35,15 +39,40 @@ export function AddressesScreen() {
       >
         {(list) =>
           list.map((a) => (
-            <ListRow
-              key={a.id}
-              icon={addressIcon(a.label)}
-              title={a.label ?? 'Saved place'}
-              subtitle={a.addressLine}
-            />
+            <View key={a.id} style={styles.item}>
+              <ListRow
+                testID={`address-${a.id}`}
+                icon={addressIcon(a.label)}
+                title={a.label ?? 'Saved place'}
+                subtitle={a.addressLine}
+                onPress={() => navigation.navigate('AddAddress', { addressId: a.id })}
+              />
+              <Button
+                testID={`address-remove-${a.id}`}
+                label="Remove"
+                variant="ghost"
+                block={false}
+                onPress={() =>
+                  Alert.alert('Remove address?', a.addressLine, [
+                    { text: 'Cancel', style: 'cancel' },
+                    {
+                      text: 'Remove',
+                      style: 'destructive',
+                      onPress: () =>
+                        remove.mutate(a.id, {
+                          onSuccess: () => toast.show('Address removed'),
+                          onError: (e) => toast.show(e.message, 'danger'),
+                        }),
+                    },
+                  ])
+                }
+              />
+            </View>
           ))
         }
       </QueryState>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({ item: { gap: space[2] } });

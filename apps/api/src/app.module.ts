@@ -4,10 +4,11 @@ import { AppService } from './app.service.js';
 import { ConfigModule } from './config/config.module.js';
 import { DatabaseModule } from './database/database.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { CustomerModule } from './modules/customer/customer.module.js';
 import { MeModule } from './modules/me/me.module.js';
 
 @Module({
-  imports: [ConfigModule, DatabaseModule, AuthModule, MeModule],
+  imports: [ConfigModule, DatabaseModule, AuthModule, MeModule, CustomerModule],
   controllers: [AppController],
   providers: [AppService],
 })

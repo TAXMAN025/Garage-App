@@ -39,11 +39,13 @@ export type CustomerStackParamList = {
   JobDetail: JobParams;
   // account
   Vehicles: undefined;
-  AddVehicle: undefined;
+  AddVehicle: { vehicleId?: string } | undefined;
   Addresses: undefined;
-  AddAddress: undefined;
+  AddAddress: { addressId?: string } | undefined;
   Notifications: undefined;
   EditProfile: undefined;
+  /** Add or change the verified phone; `reason: 'booking'` returns to booking afterwards. */
+  AddPhone: { reason?: 'booking' } | undefined;
   Settings: undefined;
   Help: undefined;
 };

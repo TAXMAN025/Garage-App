@@ -230,6 +230,10 @@ export const customerScreens: Registry<Omit<CustomerStackParamList, 'CustomerTab
     data: 'customerNotifications',
   },
   EditProfile: { title: 'Edit profile', description: 'Name, phone, email, photo.' },
+  AddPhone: {
+    title: 'Mobile number',
+    description: 'Add or change the verified phone with an OTP.',
+  },
   Settings: { title: 'Settings', description: 'Language, notifications, privacy, log out.' },
   Help: { title: 'Help & support', description: 'FAQs, raise a ticket, call support.' },
 };

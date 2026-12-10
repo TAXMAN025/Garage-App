@@ -11,6 +11,16 @@ export const env = {
   useMocks,
   /** Real OTP login can run while the other screens still use mocks. Defaults to USE_MOCKS. */
   useMockAuth: (Config.USE_MOCK_AUTH ?? String(useMocks)) === 'true',
+  /**
+   * Features already on the real API while the rest stay mocked, e.g. "profile,vehicles,addresses".
+   * Ignored when USE_MOCKS=false (everything is live).
+   */
+  liveFeatures: new Set(
+    (Config.LIVE_FEATURES ?? '')
+      .split(',')
+      .map((f) => f.trim())
+      .filter(Boolean),
+  ),
   googleMapsApiKey: Config.GOOGLE_MAPS_API_KEY ?? '',
   razorpayKeyId: Config.RAZORPAY_KEY_ID ?? '',
 } as const;

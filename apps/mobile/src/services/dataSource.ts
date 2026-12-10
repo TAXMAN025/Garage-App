@@ -1,12 +1,18 @@
 import { env } from '../config/env';
 
+/** Backend features that can be switched to the real API one at a time (LIVE_FEATURES). */
+export type LiveFeature = 'profile' | 'vehicles' | 'addresses';
+
 /**
  * Every feature hook fetches through this: mocks when USE_MOCKS=true, the API otherwise.
- * Backend prompts swap screens over by implementing the `api` side only.
+ * A hook that names its `feature` goes live early when that feature is listed in LIVE_FEATURES.
  */
 export function fromSource<T>(sources: {
+  feature?: LiveFeature;
   mock: () => Promise<T>;
   api: () => Promise<T>;
 }): Promise<T> {
-  return env.useMocks ? sources.mock() : sources.api();
+  const live =
+    !env.useMocks || (sources.feature !== undefined && env.liveFeatures.has(sources.feature));
+  return live ? sources.api() : sources.mock();
 }

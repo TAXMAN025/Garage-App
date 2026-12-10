@@ -2,6 +2,7 @@ import type { JobStatus, UserRole, VehicleType } from '@garage/shared-types';
 
 /** One place for TanStack Query keys so invalidation stays consistent. */
 export const queryKeys = {
+  me: ['me'] as const,
   services: ['services'] as const,
   vehicles: ['vehicles'] as const,
   addresses: ['addresses'] as const,

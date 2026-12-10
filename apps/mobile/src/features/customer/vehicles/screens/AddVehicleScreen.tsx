@@ -1,51 +1,79 @@
 import type { FuelType, VehicleType } from '@garage/shared-types';
 import { space } from '@garage/ui-tokens';
-import { useNavigation } from '@react-navigation/native';
-import { useState } from 'react';
+import { plateSchema } from '@garage/validation';
+import { type RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import { useLayoutEffect, useState } from 'react';
+import type { CustomerStackParamList } from '../../../../app/navigation/types';
 import { StyleSheet, View } from 'react-native';
 import { Button, Chip, Input, Screen, Text, useToast } from '../../../../components/ui';
-import { useAddVehicle } from '../api';
+import { useAddVehicle, useUpdateVehicle, useVehicles } from '../api';
 import { fuelLabel, vehicleTypeLabel } from '../labels';
 
-const PLATE = /^[A-Z]{2}\d{1,2}[A-Z]{0,3}\d{1,4}$/;
-
+/** Add a vehicle, or edit one when opened with { vehicleId }. */
 export function AddVehicleScreen() {
   const navigation = useNavigation();
+  const { params } = useRoute<RouteProp<CustomerStackParamList, 'AddVehicle'>>();
+  const existing = useVehicles().data?.find((v) => v.id === params?.vehicleId);
   const add = useAddVehicle();
+  const update = useUpdateVehicle();
   const toast = useToast();
-  const [type, setType] = useState<VehicleType>('2W');
-  const [brand, setBrand] = useState('');
-  const [model, setModel] = useState('');
-  const [fuel, setFuel] = useState<FuelType>('petrol');
-  const [plate, setPlate] = useState('');
-  const [isDefault, setIsDefault] = useState(false);
+  const [type, setType] = useState<VehicleType>(existing?.type ?? '2W');
+  const [brand, setBrand] = useState(existing?.brand ?? '');
+  const [model, setModel] = useState(existing?.model ?? '');
+  const [fuel, setFuel] = useState<FuelType>(existing?.fuel ?? 'petrol');
+  const [plate, setPlate] = useState(existing?.plateNumber ?? '');
+  const [isDefault, setIsDefault] = useState(existing?.isDefault ?? false);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  useLayoutEffect(() => {
+    if (existing) navigation.setOptions({ title: 'Edit vehicle' });
+  }, [existing, navigation]);
+
   const save = () => {
-    const plateNumber = plate.replace(/\s/g, '').toUpperCase();
+    const parsedPlate = plateSchema.safeParse(plate);
     const next: Record<string, string> = {};
     if (!brand.trim()) next.brand = 'Enter the brand';
     if (!model.trim()) next.model = 'Enter the model';
-    if (!PLATE.test(plateNumber)) next.plate = 'Enter a plate like GJ 05 AB 1234';
+    if (!parsedPlate.success) next.plate = 'Enter a plate like GJ 05 AB 1234';
     setErrors(next);
-    if (Object.keys(next).length) return;
-    add.mutate(
-      { type, brand: brand.trim(), model: model.trim(), fuel, year: null, plateNumber, isDefault },
-      {
-        onSuccess: () => {
-          toast.show('Vehicle added', 'success');
-          navigation.goBack();
-        },
-        onError: (e) => toast.show(e.message, 'danger'),
+    if (Object.keys(next).length || !parsedPlate.success) return;
+    const fields = {
+      type,
+      brand: brand.trim(),
+      model: model.trim(),
+      fuel,
+      plateNumber: parsedPlate.data,
+    };
+    const done = {
+      onSuccess: () => {
+        toast.show(existing ? 'Vehicle updated' : 'Vehicle added', 'success');
+        navigation.goBack();
       },
-    );
+      onError: (e: Error) => toast.show(e.message, 'danger'),
+    };
+    if (existing) {
+      update.mutate(
+        {
+          id: existing.id,
+          patch: { ...fields, ...(isDefault && !existing.isDefault ? { isDefault: true } : {}) },
+        },
+        done,
+      );
+    } else {
+      add.mutate({ ...fields, year: null, isDefault }, done);
+    }
   };
 
   return (
     <Screen
       testID="screen-AddVehicle"
       footer={
-        <Button testID="vehicle-save" label="Save vehicle" loading={add.isPending} onPress={save} />
+        <Button
+          testID="vehicle-save"
+          label={existing ? 'Save changes' : 'Save vehicle'}
+          loading={add.isPending || update.isPending}
+          onPress={save}
+        />
       }
     >
       <Text variant="label" color="secondary">
@@ -95,11 +123,14 @@ export function AddVehicleScreen() {
         onChangeText={setPlate}
         error={errors.plate}
       />
-      <Chip
-        label="Make this my default vehicle"
-        selected={isDefault}
-        onPress={() => setIsDefault(!isDefault)}
-      />
+      {existing?.isDefault ? null : (
+        <Chip
+          testID="vehicle-default"
+          label="Make this my default vehicle"
+          selected={isDefault}
+          onPress={() => setIsDefault(!isDefault)}
+        />
+      )}
     </Screen>
   );
 }

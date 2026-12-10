@@ -22,6 +22,7 @@ import {
 import { useTheme } from '../../../../theme';
 import { useAuthStore } from '../../../auth/store';
 import { useBookingStore } from '../../booking/store';
+import { usePhoneGate } from '../../booking/usePhoneGate';
 import { useServices } from '../../catalogue/api';
 import { useActiveJob } from '../../jobs/api';
 import { isLiveStatus, routesForStatus } from '../../jobs/liveRoutes';
@@ -63,6 +64,7 @@ function ActiveJobBanner() {
 
 export function HomeScreen() {
   const navigation = useNavigation<Nav>();
+  const phoneGate = usePhoneGate();
   const name = useAuthStore((s) => s.session?.name ?? '');
   const startBooking = useBookingStore((s) => s.update);
   const resetBooking = useBookingStore((s) => s.reset);
@@ -92,11 +94,13 @@ export function HomeScreen() {
                 <ServiceTile
                   key={s.id}
                   service={s}
-                  onPress={() => {
-                    resetBooking();
-                    startBooking({ serviceId: s.id });
-                    navigation.navigate('BookingVehicle', { serviceId: s.id });
-                  }}
+                  onPress={() =>
+                    phoneGate(() => {
+                      resetBooking();
+                      startBooking({ serviceId: s.id });
+                      navigation.navigate('BookingVehicle', { serviceId: s.id });
+                    })
+                  }
                 />
               ))}
             </ServiceGrid>

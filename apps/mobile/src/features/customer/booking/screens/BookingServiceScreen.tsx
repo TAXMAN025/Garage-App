@@ -5,10 +5,12 @@ import { ServiceGrid, ServiceTile } from '../../../../components/ServiceTile';
 import { StepHeader } from '../../../../components/StepHeader';
 import { QueryState, Screen } from '../../../../components/ui';
 import { useServices } from '../../catalogue/api';
+import { usePhoneGate } from '../usePhoneGate';
 import { useBookingStore } from '../store';
 
 export function BookingServiceScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<CustomerStackParamList>>();
+  const phoneGate = usePhoneGate();
   const services = useServices();
   const selected = useBookingStore((s) => s.serviceId);
   const update = useBookingStore((s) => s.update);
@@ -23,10 +25,12 @@ export function BookingServiceScreen() {
                 key={s.id}
                 service={s}
                 selected={s.id === selected}
-                onPress={() => {
-                  update({ serviceId: s.id, answers: {} });
-                  navigation.navigate('BookingVehicle', { serviceId: s.id });
-                }}
+                onPress={() =>
+                  phoneGate(() => {
+                    update({ serviceId: s.id, answers: {} });
+                    navigation.navigate('BookingVehicle', { serviceId: s.id });
+                  })
+                }
               />
             ))}
           </ServiceGrid>

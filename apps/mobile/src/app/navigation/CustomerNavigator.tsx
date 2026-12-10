@@ -2,6 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Gift, House, ReceiptText, UserRound } from 'lucide-react-native';
 import type { ComponentType } from 'react';
+import { AddPhoneScreen } from '../../features/shared/profile/screens/AddPhoneScreen';
 import { AddAddressScreen } from '../../features/customer/addresses/screens/AddAddressScreen';
 import { AddressesScreen } from '../../features/customer/addresses/screens/AddressesScreen';
 import { BookingConfirmScreen } from '../../features/customer/booking/screens/BookingConfirmScreen';
@@ -70,6 +71,7 @@ const real: Partial<Record<keyof CustomerStackParamList, ComponentType>> = {
   AddAddress: AddAddressScreen,
   Notifications: NotificationsScreen,
   EditProfile: EditProfileScreen,
+  AddPhone: AddPhoneScreen,
   Settings: SettingsScreen,
   Help: HelpScreen,
 };
