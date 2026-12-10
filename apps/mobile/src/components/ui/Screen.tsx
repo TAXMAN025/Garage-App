@@ -38,7 +38,13 @@ export function Screen({
   const body = scroll ? (
     <ScrollView
       style={styles.flex}
-      contentContainerStyle={[styles.content, top, contentStyle]}
+      contentContainerStyle={[
+        styles.content,
+        top,
+        // Edge-to-edge: without a footer, keep the last item above the system navigation bar.
+        !footer && { paddingBottom: styles.content.paddingBottom + insets.bottom },
+        contentStyle,
+      ]}
       keyboardShouldPersistTaps="handled"
     >
       {children}

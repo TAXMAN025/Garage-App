@@ -71,7 +71,8 @@ function messageFrom(body: unknown): string | null {
 
 /** Minimal typed fetch wrapper. Endpoints get added per phase. */
 export function createApiClient(options: ApiClientOptions) {
-  const doFetch = options.fetchImpl ?? fetch;
+  // Look fetch up per call so a polyfill or test double installed later is used.
+  const doFetch: typeof fetch = (input, init) => (options.fetchImpl ?? fetch)(input, init);
 
   async function request<T>(
     method: string,

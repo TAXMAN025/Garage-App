@@ -48,14 +48,16 @@ export function JobDetailScreen() {
               {j.issueText ? <Text>“{j.issueText}”</Text> : null}
               <Divider />
               <View style={styles.row}>
-                <Text>{j.finalAmount ? 'Paid' : 'Estimate'}</Text>
+                <Text>
+                  {j.status === 'paid' ? 'Paid' : j.finalAmount ? 'Approved amount' : 'Estimate'}
+                </Text>
                 <Text variant="bodyStrong" tabular>
                   {j.finalAmount
                     ? formatPaise(j.finalAmount)
                     : formatPaiseRange(j.estimateMin, j.estimateMax)}
                 </Text>
               </View>
-              {j.paymentMethod ? (
+              {j.status === 'paid' && j.paymentMethod ? (
                 <Text variant="caption" color="secondary">
                   Paid {j.paymentMethod === 'cash' ? 'in cash' : 'online'}
                 </Text>
