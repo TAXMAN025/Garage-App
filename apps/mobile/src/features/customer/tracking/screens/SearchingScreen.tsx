@@ -62,6 +62,9 @@ export function SearchingScreen() {
         <Card style={styles.card}>
           <Text variant="h3">{job.service.name}</Text>
           <Text color="secondary">{job.pickup.address}</Text>
+          <Text variant="caption" color="secondary" tabular testID="searching-job-code">
+            Booking {job.code}
+          </Text>
         </Card>
       ) : null}
       {job ? (

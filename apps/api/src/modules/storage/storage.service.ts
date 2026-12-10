@@ -14,7 +14,14 @@ import type { Env } from '../../config/env.js';
 export const UPLOAD_TTL_S = 10 * 60;
 export const DOWNLOAD_TTL_S = 5 * 60;
 export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
-export const ALLOWED_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export const ALLOWED_CONTENT_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'audio/mp4',
+  'audio/aac',
+  'audio/mpeg',
+] as const;
 export type UploadContentType = (typeof ALLOWED_CONTENT_TYPES)[number];
 
 export interface PresignedUpload {

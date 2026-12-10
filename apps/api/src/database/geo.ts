@@ -317,3 +317,28 @@ export const isValidBoundary = async (
     SELECT ST_IsValid(ST_SetSRID(ST_GeomFromGeoJSON(${JSON.stringify(shape)}), 4326)) AS ok`;
   return rows[0]?.ok === true;
 };
+
+/** Pickup and drop points of jobs, keyed by job id. */
+export const jobPoints = async (
+  db: RawSqlClient,
+  ids: string[],
+): Promise<Map<string, { pickup: LngLat; drop: LngLat | null }>> => {
+  if (!ids.length) return new Map();
+  const rows = await db.$queryRaw<
+    { id: string; plng: number; plat: number; dlng: number | null; dlat: number | null }[]
+  >`
+    SELECT id,
+           ST_X(pickup_location::geometry) AS plng, ST_Y(pickup_location::geometry) AS plat,
+           ST_X(drop_location::geometry) AS dlng, ST_Y(drop_location::geometry) AS dlat
+      FROM jobs
+     WHERE id = ANY(${ids}::uuid[])`;
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      {
+        pickup: { lng: r.plng, lat: r.plat },
+        drop: r.dlng === null || r.dlat === null ? null : { lng: r.dlng, lat: r.dlat },
+      },
+    ]),
+  );
+};

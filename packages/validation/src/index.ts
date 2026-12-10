@@ -417,3 +417,56 @@ export const estimateRequestSchema = z
   })
   .strict();
 export type EstimateRequest = z.infer<typeof estimateRequestSchema>;
+
+// ── Booking (P2.1) ───────────────────────────────────────────────────────────
+
+export const MAX_ISSUE_PHOTOS = 4;
+export const MAX_VOICE_NOTE_SECONDS = 120;
+
+export const jobMediaUploadSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('issue_photo'), contentType: uploadContentTypeSchema }).strict(),
+  z
+    .object({
+      kind: z.literal('voice_note'),
+      contentType: z.enum(['audio/mp4', 'audio/aac', 'audio/mpeg']),
+    })
+    .strict(),
+]);
+export type JobMediaUploadInput = z.infer<typeof jobMediaUploadSchema>;
+
+export const jobCreateSchema = z
+  .object({
+    /** The signed estimate the customer saw (POST /customer/estimates). */
+    priceSnapshotId: z.string().min(20).max(4000),
+    serviceId: z.uuid(),
+    vehicleId: z.uuid(),
+    location: geoPointSchema,
+    address: z.string().trim().min(6).max(300),
+    dropLocation: geoPointSchema.optional(),
+    dropAddress: z.string().trim().min(3).max(300).optional(),
+    issueText: z.string().trim().max(1000).optional(),
+    issueAnswers: z.record(z.string().max(40), z.string().max(60)).optional(),
+    media: z
+      .array(
+        z
+          .object({
+            kind: z.enum(['issue_photo', 'voice_note']),
+            fileKey: z.string().min(1).max(300),
+            durationS: z.number().int().min(1).max(MAX_VOICE_NOTE_SECONDS).optional(),
+          })
+          .strict(),
+      )
+      .max(MAX_ISSUE_PHOTOS + 1)
+      .default([]),
+    isSos: z.boolean().default(false),
+  })
+  .strict()
+  .refine(
+    (j) => j.media.filter((m) => m.kind === 'issue_photo').length <= MAX_ISSUE_PHOTOS,
+    `Up to ${MAX_ISSUE_PHOTOS} photos`,
+  )
+  .refine(
+    (j) => j.media.filter((m) => m.kind === 'voice_note').length <= 1,
+    'One voice note at most',
+  );
+export type JobCreateInput = z.infer<typeof jobCreateSchema>;

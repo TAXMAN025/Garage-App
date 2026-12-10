@@ -14,6 +14,11 @@ import {
   useToast,
 } from '../../../../components/ui';
 import { LIVE_JOB_ID, useJobSimulator } from '../../../../mocks';
+import { ApiError } from '@garage/api-client';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../../../../services/queryKeys';
+import { authErrorMessage } from '../../../auth/api';
+import { createJob, jobsLive, uploadJobPhoto } from '../../jobs/api';
 import { useOffers } from '../../offers/api';
 import { formatPlate } from '../../vehicles/labels';
 import { useEstimate } from '../api';
@@ -43,7 +48,58 @@ export function BookingConfirmScreen() {
     toast.show(`${code} applied`, 'success');
   };
 
+  const qc = useQueryClient();
+
+  const goSearching = (jobId: string) =>
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 1,
+        routes: [{ name: 'CustomerTabs' }, { name: 'Searching', params: { jobId } }],
+      }),
+    );
+
+  /** Real booking: photos to private storage, then POST /v1/customer/jobs with the signed estimate. */
+  const confirmLive = async () => {
+    const location = draft.location;
+    const est = estimate.data;
+    if (!service || !vehicle || !location || !est) return;
+    setSubmitting(true);
+    try {
+      const media = [];
+      for (const p of draft.photos)
+        media.push({ kind: 'issue_photo' as const, fileKey: await uploadJobPhoto(p.uri) });
+      const answers = Object.keys(draft.answers).length ? draft.answers : undefined;
+      const job = await createJob({
+        priceSnapshotId: est.priceSnapshotId,
+        serviceId: service.id,
+        vehicleId: vehicle.id,
+        location: location.point,
+        address: location.address,
+        ...(draft.dropPoint && service.needsDropLocation
+          ? { dropLocation: draft.dropPoint, dropAddress: draft.dropAddress || undefined }
+          : {}),
+        issueText: draft.issueText || undefined,
+        issueAnswers: answers,
+        media,
+        isSos: false,
+      });
+      draft.reset();
+      qc.setQueryData([...queryKeys.activeJob, 'live'], job);
+      goSearching(job.id);
+    } catch (e) {
+      const code =
+        e instanceof ApiError && e.body && typeof e.body === 'object' && 'code' in e.body
+          ? e.body.code
+          : null;
+      if (code === 'estimate_expired' || code === 'estimate_stale') void estimate.refetch();
+      toast.show(authErrorMessage(e, 'Could not book. Try again.'), 'danger');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const confirm = () => {
+    if (jobsLive()) return void confirmLive();
     const location = draft.location;
     const est = estimate.data;
     if (!service || !vehicle || !location || !est) return;
@@ -73,12 +129,7 @@ export function BookingConfirmScreen() {
       });
       draft.reset();
       setSubmitting(false);
-      navigation.dispatch(
-        CommonActions.reset({
-          index: 1,
-          routes: [{ name: 'CustomerTabs' }, { name: 'Searching', params: { jobId: LIVE_JOB_ID } }],
-        }),
-      );
+      goSearching(LIVE_JOB_ID);
     }, 600);
   };
 
