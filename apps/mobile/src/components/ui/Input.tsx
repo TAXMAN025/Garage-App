@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   wrapper: { gap: space[1] },
   field: {
     height: componentSize.inputHeight,
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
     borderWidth: 1,
     paddingHorizontal: space[4],
     flexDirection: 'row',

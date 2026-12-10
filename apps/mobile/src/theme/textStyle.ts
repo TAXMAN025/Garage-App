@@ -2,7 +2,7 @@ import { fonts, typography, type TypographyVariant } from '@garage/ui-tokens';
 import type { TextStyle } from 'react-native';
 
 /**
- * RN text style for a typography token. Karla ships as one static file per weight,
+ * RN text style for a typography token. Plus Jakarta Sans ships as one static file per weight,
  * so the weight comes from fontFamily; setting fontWeight too makes Android fall back.
  */
 export function textStyle(variant: TypographyVariant): TextStyle {

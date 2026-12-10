@@ -2,7 +2,7 @@ import { iconSize, layout, radius, space } from '@garage/ui-tokens';
 import { ChevronRight, type LucideIcon } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { useTheme } from '../../theme';
+import { shadow, useTheme } from '../../theme';
 import { Text } from './Text';
 
 export interface ListRowProps {
@@ -26,6 +26,7 @@ export function ListRow({ title, subtitle, icon: Icon, right, onPress, testID }:
       style={({ pressed }) => [
         styles.row,
         { backgroundColor: pressed ? colors.bgTint : colors.bgCard },
+        shadow('card', colors.shadow),
       ]}
     >
       {Icon ? (
@@ -49,17 +50,17 @@ export function ListRow({ title, subtitle, icon: Icon, right, onPress, testID }:
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: 64,
+    minHeight: 68,
     paddingHorizontal: layout.cardPadding,
     paddingVertical: space[3],
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[3],
   },
   icon: {
-    width: 40,
-    height: 40,
+    width: 42,
+    height: 42,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',

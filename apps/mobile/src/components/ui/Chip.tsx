@@ -10,7 +10,7 @@ export interface ChipProps {
   testID?: string;
 }
 
-/** Selectable chip: radius 8, `label` type, blue-200 when selected. */
+/** Selectable pill chip: white with a hairline border, filled primary when selected. */
 export function Chip({ label, selected, onPress, testID }: ChipProps) {
   const { colors } = useTheme();
   return (
@@ -22,13 +22,13 @@ export function Chip({ label, selected, onPress, testID }: ChipProps) {
       style={({ pressed }) => [
         styles.chip,
         {
-          backgroundColor: selected ? colors.selected : colors.bgCard,
+          backgroundColor: selected ? colors.primary : colors.bgCard,
           borderColor: selected ? colors.primary : colors.border,
         },
         pressed && styles.pressed,
       ]}
     >
-      <Text variant="label" color={selected ? 'brand' : 'primary'}>
+      <Text variant="label" color={selected ? 'onPrimary' : 'primary'}>
         {label}
       </Text>
     </Pressable>
@@ -37,9 +37,9 @@ export function Chip({ label, selected, onPress, testID }: ChipProps) {
 
 const styles = StyleSheet.create({
   chip: {
-    minHeight: 40,
-    paddingHorizontal: space[4],
-    borderRadius: radius.sm,
+    minHeight: 42,
+    paddingHorizontal: space[5],
+    borderRadius: radius.full,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',

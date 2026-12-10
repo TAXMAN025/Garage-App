@@ -4,11 +4,14 @@ import { type ReactNode, useContext } from 'react';
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../../theme';
+import { Backdrop } from './Backdrop';
 
 export interface ScreenProps {
   children: ReactNode;
   /** Sticky bottom area, usually the primary action. */
   footer?: ReactNode;
+  /** Soft glow behind the top of the screen (default on). */
+  glow?: boolean;
   /** No navigation header above: pad for the status bar. */
   safeTop?: boolean;
   scroll?: boolean;
@@ -24,12 +27,14 @@ export function Screen({
   scroll = true,
   contentStyle,
   testID,
+  glow = true,
 }: ScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   // KeyboardAvoidingView measures below the navigation header; offset by its height.
   const headerHeight = useContext(HeaderHeightContext) ?? 0;
-  const top = safeTop ? { paddingTop: insets.top + space[4] } : null;
+  // Content clips below the status bar; the glow still runs to the very top.
+  const top = safeTop ? { paddingTop: space[4] } : null;
   const body = scroll ? (
     <ScrollView
       style={styles.flex}
@@ -45,11 +50,16 @@ export function Screen({
   return (
     <KeyboardAvoidingView
       testID={testID}
-      style={[styles.flex, { backgroundColor: colors.bgScreen }]}
+      style={[
+        styles.flex,
+        { backgroundColor: colors.bgScreen },
+        safeTop && { paddingTop: insets.top },
+      ]}
       // Edge-to-edge Android no longer resizes the window for the keyboard, so pad on both.
       behavior="padding"
       keyboardVerticalOffset={headerHeight}
     >
+      {glow ? <Backdrop /> : null}
       {body}
       {footer ? (
         <View
@@ -57,8 +67,7 @@ export function Screen({
             styles.footer,
             {
               paddingBottom: insets.bottom + space[3],
-              borderTopColor: colors.border,
-              backgroundColor: colors.bgCard,
+              backgroundColor: colors.bgScreen,
             },
           ]}
         >
@@ -76,6 +85,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: layout.screenPadding,
     paddingTop: space[3],
     gap: space[2],
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
 });

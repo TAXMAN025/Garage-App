@@ -1,5 +1,5 @@
 import { formatPaise } from '@garage/shared-types';
-import { radius, space } from '@garage/ui-tokens';
+import { radius, space, tones } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Bell, ChevronRight, Radar } from 'lucide-react-native';
@@ -7,9 +7,17 @@ import { useEffect } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import type { MechanicStackParamList } from '../../../../app/navigation/types';
 import { PulseRing } from '../../../../components/PulseRing';
-import { Card, IconButton, QueryState, Screen, StatusPill, Text } from '../../../../components/ui';
+import {
+  Avatar,
+  Card,
+  IconButton,
+  QueryState,
+  Screen,
+  StatusPill,
+  Text,
+} from '../../../../components/ui';
 import { useMockSettings } from '../../../../mocks';
-import { useTheme } from '../../../../theme';
+import { shadow, useTheme } from '../../../../theme';
 import { useAuthStore } from '../../../auth/store';
 import { mechanicRoutesForStatus } from '../../active-job/liveRoutes';
 import { useMechanicActiveJob } from '../../active-job/useMechanicJob';
@@ -27,6 +35,8 @@ export function MechanicHomeScreen() {
   const earnings = useEarnings('day');
   const active = useMechanicActiveJob();
   const { colors } = useTheme();
+  const { scheme } = useTheme();
+  const tile = (t: keyof typeof tones) => (scheme === 'dark' ? colors.bgCard : tones[t].bg);
   const job =
     active.data && mechanicRoutesForStatus[active.data.status].length ? active.data : null;
 
@@ -40,34 +50,51 @@ export function MechanicHomeScreen() {
   return (
     <Screen testID="screen-MechanicHome" safeTop>
       <View style={styles.header}>
-        <View style={styles.flex}>
-          <Text color="secondary">Hi{name ? `, ${name.split(' ')[0]}` : ''}</Text>
-          <Text variant="h1">{isOnline ? "You're online" : "You're offline"}</Text>
+        <View
+          style={[styles.hello, { backgroundColor: colors.bgCard }, shadow('card', colors.shadow)]}
+        >
+          <Avatar name={name || 'Mechanic'} size={40} />
+          <View>
+            <Text variant="bodyStrong">{name ? name.split(' ')[0] : 'Hello'}</Text>
+            <View style={styles.statusLine}>
+              <View
+                style={[
+                  styles.dot,
+                  { backgroundColor: isOnline ? colors.success : colors.textSecondary },
+                ]}
+              />
+              <Text variant="caption" color="secondary">
+                {isOnline ? 'Online' : 'Offline'}
+              </Text>
+            </View>
+          </View>
         </View>
+        <View style={styles.flex} />
         <IconButton
           icon={Bell}
           label="Notifications"
           onPress={() => navigation.navigate('Notifications')}
         />
       </View>
+      <Text variant="display">
+        {isOnline ? "You're online" : "You're offline"}
+        {'\n'}
+        <Text variant="display" color="brand">
+          {isOnline ? "we'll ping you for jobs." : 'ready when you are.'}
+        </Text>
+      </Text>
       <Card
         testID="online-card"
         style={[
           styles.toggle,
-          {
-            backgroundColor: isOnline ? colors.successBg : colors.bgCard,
-            borderColor: isOnline ? colors.success : colors.border,
-          },
+          isOnline && { backgroundColor: colors.primary, ...shadow('float', colors.primary) },
         ]}
       >
         <View style={styles.flex}>
-          <Text variant="h3" style={{ color: isOnline ? colors.onStatusBg : colors.textPrimary }}>
+          <Text variant="h3" color={isOnline ? 'onPrimary' : 'primary'}>
             {isOnline ? 'Receiving jobs' : 'Go online to get jobs'}
           </Text>
-          <Text
-            variant="caption"
-            style={{ color: isOnline ? colors.onStatusBg : colors.textSecondary }}
-          >
+          <Text variant="caption" color={isOnline ? 'onPrimary' : 'secondary'}>
             {isOnline
               ? 'Your location is shared while online.'
               : 'Location is not shared while offline.'}
@@ -79,27 +106,29 @@ export function MechanicHomeScreen() {
           value={isOnline}
           disabled={busy}
           onValueChange={(on) => void toggle(on)}
-          trackColor={{ true: colors.success, false: colors.border }}
+          trackColor={{ true: colors.accent, false: colors.border }}
+          thumbColor={colors.bgCard}
           style={styles.switch}
         />
       </Card>
       {job ? (
         <Card
-          variant="tint"
           testID="mechanic-active-job"
           onPress={() =>
             navigation.navigate(mechanicRoutesForStatus[job.status][0] ?? 'JobNavigate', {
               jobId: job.id,
             })
           }
-          style={styles.row}
+          style={[styles.row, { borderColor: colors.primary, borderWidth: 2 }]}
         >
           <View style={styles.flex}>
             <StatusPill status={job.status} />
-            <Text variant="h3">{job.service.name}</Text>
+            <Text variant="h2">{job.service.name}</Text>
             <Text color="secondary">{job.pickup.address}</Text>
           </View>
-          <ChevronRight size={24} color={colors.primary} />
+          <View style={[styles.go, { backgroundColor: colors.primary }]}>
+            <ChevronRight size={22} color={colors.textOnPrimary} />
+          </View>
         </Card>
       ) : isOnline ? (
         <View style={styles.waiting}>
@@ -115,7 +144,7 @@ export function MechanicHomeScreen() {
       <QueryState query={earnings} skeletonRows={1} testID="today">
         {(e) => (
           <View style={styles.stats}>
-            <Card style={styles.stat}>
+            <Card style={[styles.stat, { backgroundColor: tile('sun') }]}>
               <Text variant="caption" color="secondary">
                 Earned
               </Text>
@@ -123,7 +152,7 @@ export function MechanicHomeScreen() {
                 {formatPaise(e.net)}
               </Text>
             </Card>
-            <Card style={styles.stat}>
+            <Card style={[styles.stat, { backgroundColor: tile('blue') }]}>
               <Text variant="caption" color="secondary">
                 Jobs
               </Text>
@@ -132,7 +161,7 @@ export function MechanicHomeScreen() {
               </Text>
             </Card>
             <Card
-              style={[styles.stat, styles.wide]}
+              style={[styles.stat, styles.wide, { backgroundColor: tile('peach') }]}
               onPress={() => navigation.navigate('MechanicTabs', { screen: 'MechanicEarnings' })}
             >
               <Text variant="caption" color="secondary">
@@ -152,17 +181,29 @@ export function MechanicHomeScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 2 },
   header: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  toggle: {
+  hello: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space[3],
-    borderWidth: 1.5,
-    borderRadius: radius.md,
+    paddingVertical: space[1] + 2,
+    paddingLeft: space[1] + 2,
+    paddingRight: space[5],
+    borderRadius: radius.full,
+  },
+  statusLine: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+  dot: { width: 8, height: 8, borderRadius: radius.full },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[5] },
+  go: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   switch: { transform: [{ scale: 1.3 }] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
   waiting: { alignItems: 'center', gap: space[2] },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
-  stat: { flexGrow: 1, flexBasis: '40%', gap: space[1] },
+  stat: { flexGrow: 1, flexBasis: '40%', gap: space[1], shadowOpacity: 0, elevation: 0 },
   wide: { flexBasis: '100%' },
 });

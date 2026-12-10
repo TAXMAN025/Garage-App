@@ -1,37 +1,54 @@
 import { formatPaise, type Service } from '@garage/shared-types';
-import { iconSize, radius, space } from '@garage/ui-tokens';
-import { StyleSheet, View } from 'react-native';
-import { useTheme } from '../theme';
+import { iconSize, radius, serviceTones, space, tones } from '@garage/ui-tokens';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { shadow, useTheme } from '../theme';
 import { serviceIcons } from './ServiceIcon';
-import { Card, Text } from './ui';
+import { Text } from './ui';
 
-/** 2-column grid tile: 32 icon in a blue-100 circle, h3 name, "from ₹299". */
+/** Service tile: pastel tone per service, icon in a white bubble, name and "from ₹299". */
 export function ServiceTile({
   service,
   onPress,
   selected,
+  wide,
 }: {
   service: Service;
   onPress: () => void;
   selected?: boolean;
+  /** Full-width row layout (used for the odd last tile). */
+  wide?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const Icon = serviceIcons[service.code];
+  const tone = tones[serviceTones[service.code] ?? 'blue'];
+  const bg = scheme === 'dark' ? colors.bgCard : tone.bg;
   return (
-    <Card
+    <Pressable
       testID={`service-${service.code}`}
-      variant={selected ? 'selected' : 'default'}
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      accessibilityLabel={`${service.name}, from ${formatPaise(service.fromPrice)}`}
       onPress={onPress}
-      style={styles.tile}
+      style={({ pressed }) => [
+        styles.tile,
+        wide && styles.wide,
+        { backgroundColor: bg },
+        selected && { borderColor: colors.primary, borderWidth: 2 },
+        pressed && styles.pressed,
+      ]}
     >
-      <View style={[styles.icon, { backgroundColor: colors.bgTint }]}>
-        <Icon size={iconSize.tile} color={colors.primary} />
+      <View
+        style={[styles.icon, { backgroundColor: colors.bgCard }, shadow('card', colors.shadow)]}
+      >
+        <Icon size={iconSize.tile} color={tone.fg} />
       </View>
-      <Text variant="h3">{service.name}</Text>
-      <Text variant="caption" color="secondary" tabular>
-        from {formatPaise(service.fromPrice)}
-      </Text>
-    </Card>
+      <View style={wide ? styles.wideText : styles.text}>
+        <Text variant="h3">{service.name}</Text>
+        <Text variant="caption" color="secondary" tabular>
+          from {formatPaise(service.fromPrice)}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -41,12 +58,24 @@ export function ServiceGrid({ children }: { children: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
-  tile: { flexBasis: '47%', flexGrow: 1, gap: space[2] },
+  tile: {
+    flexBasis: '47%',
+    flexGrow: 1,
+    gap: space[4],
+    padding: space[4],
+    borderRadius: radius.lg,
+    minHeight: 150,
+    justifyContent: 'space-between',
+  },
+  wide: { flexBasis: '100%', minHeight: 0, flexDirection: 'row', alignItems: 'center' },
+  text: { gap: 2 },
+  wideText: { flex: 1, gap: 2 },
   icon: {
-    width: 56,
-    height: 56,
+    width: 58,
+    height: 58,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  pressed: { opacity: 0.9, transform: [{ scale: 0.98 }] },
 });

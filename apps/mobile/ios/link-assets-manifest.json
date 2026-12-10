@@ -2,20 +2,20 @@
   "migIndex": 1,
   "data": [
     {
-      "path": "src/assets/fonts/Karla-Bold.ttf",
-      "sha1": "a855bb865e8a635414ca1c68b9e70231a039d9c8"
+      "path": "src/assets/fonts/PlusJakartaSans-Bold.ttf",
+      "sha1": "725f9514c93b5356230588f805f771d2c8381487"
     },
     {
-      "path": "src/assets/fonts/Karla-Medium.ttf",
-      "sha1": "947d3543d2a92cf24bfebf9dfdad0ff8c1a72074"
+      "path": "src/assets/fonts/PlusJakartaSans-Medium.ttf",
+      "sha1": "a76cf945a2ffeff98027dfd401b656c6273bff46"
     },
     {
-      "path": "src/assets/fonts/Karla-Regular.ttf",
-      "sha1": "12edcc35496091cf0925afa9a71dfca14b93e897"
+      "path": "src/assets/fonts/PlusJakartaSans-Regular.ttf",
+      "sha1": "39007600414c4de958463f14eb3f59d775621303"
     },
     {
-      "path": "src/assets/fonts/Karla-SemiBold.ttf",
-      "sha1": "62fb9b14fc9d3e895a3d3e5d429592301390e23f"
+      "path": "src/assets/fonts/PlusJakartaSans-SemiBold.ttf",
+      "sha1": "24953bebc61acd5caa5be521dd319772444f8b24"
     }
   ]
 }

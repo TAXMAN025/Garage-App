@@ -76,8 +76,8 @@ export function RateMechanicScreen() {
           >
             <Star
               size={40}
-              color={n <= stars ? palette.warning : colors.border}
-              fill={n <= stars ? palette.warning : 'transparent'}
+              color={n <= stars ? palette.sun[500] : colors.border}
+              fill={n <= stars ? palette.sun[500] : 'transparent'}
             />
           </Pressable>
         ))}

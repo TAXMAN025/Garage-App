@@ -1,5 +1,5 @@
 import { space } from '@garage/ui-tokens';
-import { Bell, Languages, Moon, Shield } from 'lucide-react-native';
+import { Bell, Languages, Moon, Shield, LogOut } from 'lucide-react-native';
 import { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { Button, Chip, ListRow, Screen, Text, useToast } from '../../../../components/ui';
@@ -87,7 +87,13 @@ export function SettingsScreen() {
         title="Privacy policy"
         onPress={() => toast.show('Opens garage.app/privacy')}
       />
-      <Button testID="settings-logout" label="Log out" variant="danger" onPress={signOut} />
+      <Button
+        testID="settings-logout"
+        label="Log out"
+        icon={LogOut}
+        variant="dangerSoft"
+        onPress={signOut}
+      />
     </Screen>
   );
 }

@@ -29,8 +29,8 @@ export function RatingsScreen() {
               <Star
                 key={n}
                 size={20}
-                color={palette.warning}
-                fill={n <= Math.round(profile.data.ratingAvg) ? palette.warning : 'transparent'}
+                color={palette.sun[500]}
+                fill={n <= Math.round(profile.data.ratingAvg) ? palette.sun[500] : 'transparent'}
               />
             ))}
           </View>
@@ -45,7 +45,7 @@ export function RatingsScreen() {
                   <View
                     style={[
                       styles.fill,
-                      { width: `${(c / total) * 100}%`, backgroundColor: palette.warning },
+                      { width: `${(c / total) * 100}%`, backgroundColor: palette.sun[500] },
                     ]}
                   />
                 </View>

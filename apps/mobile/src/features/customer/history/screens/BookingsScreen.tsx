@@ -22,9 +22,7 @@ export function BookingsScreen() {
       <Text variant="h1">Bookings</Text>
       {live ? (
         <View style={styles.section}>
-          <Text variant="overline" color="secondary">
-            Current
-          </Text>
+          <Text variant="h2">Current</Text>
           <ListRow
             testID="booking-live"
             icon={serviceIcons[live.service.code]}
@@ -41,9 +39,7 @@ export function BookingsScreen() {
           />
         </View>
       ) : null}
-      <Text variant="overline" color="secondary">
-        Past
-      </Text>
+      <Text variant="h2">Past</Text>
       <QueryState
         query={history}
         testID="history"

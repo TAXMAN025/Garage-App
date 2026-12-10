@@ -23,7 +23,7 @@ export const garageRules = {
       },
       {
         selector: "Property[key.name='fontFamily'] > Literal",
-        message: 'Literal fontFamily. Use fonts.* from @garage/ui-tokens (Karla only).',
+        message: 'Literal fontFamily. Use fonts.* from @garage/ui-tokens (Plus Jakarta Sans only).',
       },
     ],
   },

@@ -400,7 +400,7 @@ export function JobDiagnosisScreen() {
       <Input
         testID="diagnosis-notes"
         label="What's wrong?"
-        placeholder="Tube torn near the valve; patch won't hold."
+        placeholder="What you found and what it needs"
         value={notes}
         onChangeText={(t) => update({ notes: t })}
         multiline
@@ -571,7 +571,7 @@ export function JobBuildQuoteScreen() {
       <Input
         testID="part-name"
         label="Part"
-        placeholder="Tube 90/100-10"
+        placeholder="Part name"
         value={part.description}
         onChangeText={(t) => setPart({ ...part, description: t })}
       />

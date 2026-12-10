@@ -11,7 +11,7 @@ apps/admin    Next.js App Router + Tailwind
 packages/shared-types  packages/api-client  packages/validation (zod)  packages/ui-tokens  packages/config
 ```
 
-Reference docs: `docs/ARCHITECTURE.md` (schema, state machine, API), `docs/DESIGN_SYSTEM.md` (Karla + blue palette).
+Reference docs: `docs/ARCHITECTURE.md` (schema, state machine, API), `docs/DESIGN_SYSTEM.md` (Plus Jakarta Sans + azure palette, light-first).
 
 ## Commands
 
@@ -42,7 +42,7 @@ adb devices / adb logcat *:E ReactNativeJS:V   # real device debugging
 - Login: phone OTP or email OTP. Verified phone required before booking / KYC. Dev uses OTP `123456` when `OTP_DEV_MODE=true`; never enable in production.
 - KYC files go to private storage with presigned URLs; store only the last 4 digits of ID numbers.
 - Mechanic location is shared only while online; stream to Redis GEO every 3 to 5 s, persist to Postgres every ~30 s.
-- UI uses tokens from `packages/ui-tokens` only: no raw hex, no font names other than Karla. Follow `docs/DESIGN_SYSTEM.md`.
+- UI uses tokens from `packages/ui-tokens` only: no raw hex, no font names other than Plus Jakarta Sans. Follow `docs/DESIGN_SYSTEM.md`.
 - Shared types/enums (JobStatus, VehicleType) live in `packages/shared-types`; don't redefine them per app.
 - Secrets live in `.env` files that are git-ignored; update `.env.example` when adding a variable.
 

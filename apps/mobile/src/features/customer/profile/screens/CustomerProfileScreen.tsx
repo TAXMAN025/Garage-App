@@ -1,7 +1,7 @@
 import { space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Car, LifeBuoy, MapPin, Settings, UserRound } from 'lucide-react-native';
+import { Car, LifeBuoy, MapPin, Settings, UserRound, LogOut } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import type { CustomerStackParamList } from '../../../../app/navigation/types';
 import { Avatar, Button, ListRow, Screen, Text } from '../../../../components/ui';
@@ -49,7 +49,13 @@ export function CustomerProfileScreen() {
         onPress={() => navigation.navigate('Help')}
         testID="profile-help"
       />
-      <Button testID="logout-CustomerProfile" label="Log out" variant="danger" onPress={signOut} />
+      <Button
+        testID="logout-CustomerProfile"
+        label="Log out"
+        icon={LogOut}
+        variant="dangerSoft"
+        onPress={signOut}
+      />
     </Screen>
   );
 }

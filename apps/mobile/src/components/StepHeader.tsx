@@ -8,7 +8,7 @@ export function StepHeader({ step, total, title }: { step: number; total: number
   const { colors } = useTheme();
   return (
     <View style={styles.wrap} accessibilityLabel={`Step ${step} of ${total}: ${title}`}>
-      <Text variant="overline" color="secondary">
+      <Text variant="label" color="brand">
         Step {step} of {total}
       </Text>
       <View style={[styles.track, { backgroundColor: colors.border }]}>
@@ -26,6 +26,6 @@ export function StepHeader({ step, total, title }: { step: number; total: number
 
 const styles = StyleSheet.create({
   wrap: { gap: space[2] },
-  track: { height: 4, borderRadius: radius.full, overflow: 'hidden' },
-  fill: { height: 4, borderRadius: radius.full },
+  track: { height: 6, borderRadius: radius.full, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: radius.full },
 });

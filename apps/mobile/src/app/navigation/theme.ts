@@ -13,7 +13,8 @@ export function navigationTheme(scheme: ColorScheme): Theme {
       ...base.colors,
       primary: c.primary,
       background: c.bgScreen,
-      card: c.bgCard,
+      // Stack headers sit on the top of the screen glow.
+      card: c.bgGlow,
       text: c.textPrimary,
       border: c.border,
       notification: c.danger,

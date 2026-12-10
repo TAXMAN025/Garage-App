@@ -21,7 +21,7 @@ export function MechanicCard({ mechanic, etaMinutes, onCall, onChat }: Props) {
       <View style={styles.info}>
         <Text variant="h3">{mechanic.name}</Text>
         <View style={styles.meta}>
-          <Star size={14} color={palette.warning} fill={palette.warning} />
+          <Star size={14} color={palette.sun[500]} fill={palette.sun[500]} />
           <Text variant="caption" color="secondary">
             {mechanic.ratingAvg.toFixed(1)} · {mechanic.jobsCompleted} jobs
           </Text>

@@ -16,7 +16,8 @@ const ThemeContext = createContext<ThemeValue | null>(null);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
-  const [override, setOverride] = useState<SchemeOverride>(null);
+  // Light by default: the design is built light-first; Settings can switch to dark or system.
+  const [override, setOverride] = useState<SchemeOverride>('light');
   const scheme: ColorScheme = override ?? (system === 'dark' ? 'dark' : 'light');
 
   const value = useMemo<ThemeValue>(

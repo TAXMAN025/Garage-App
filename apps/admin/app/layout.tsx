@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import { Karla } from 'next/font/google';
+import { Plus_Jakarta_Sans } from 'next/font/google';
 import { themeCss } from '@/lib/themeVars';
 import { SessionProvider } from '@/lib/session';
 import './globals.css';
 
-const karla = Karla({
-  variable: '--font-karla',
+const jakarta = Plus_Jakarta_Sans({
+  variable: '--font-jakarta',
   subsets: ['latin'],
   weight: ['400', '500', '600', '700'],
 });
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
   return (
-    <html lang="en" className={`${karla.variable} h-full antialiased`}>
+    <html lang="en" className={`${jakarta.variable} h-full antialiased`}>
       <head>
         {/* Semantic colour variables generated from @garage/ui-tokens. */}
         <style>{themeCss}</style>

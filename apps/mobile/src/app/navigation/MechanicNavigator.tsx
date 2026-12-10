@@ -2,6 +2,9 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { BriefcaseBusiness, House, UserRound, Wallet } from 'lucide-react-native';
 import type { ComponentType } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '../../theme';
+import { floatingTabBar } from './tabBar';
 import { JobDetailScreen } from '../../features/customer/history/screens/JobDetailScreen';
 import {
   JobArrivedScreen,
@@ -82,8 +85,10 @@ const noBack = new Set([
 ]);
 
 function MechanicTabs() {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false }}>
+    <Tab.Navigator screenOptions={floatingTabBar(colors, insets)}>
       {tabs.map((s) => {
         const Icon = tabIcons[s.name as keyof typeof tabIcons];
         return (

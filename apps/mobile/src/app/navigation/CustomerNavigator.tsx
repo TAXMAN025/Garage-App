@@ -2,6 +2,9 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Gift, House, ReceiptText, UserRound } from 'lucide-react-native';
 import type { ComponentType } from 'react';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useTheme } from '../../theme';
+import { floatingTabBar } from './tabBar';
 import { AddPhoneScreen } from '../../features/shared/profile/screens/AddPhoneScreen';
 import { AddAddressScreen } from '../../features/customer/addresses/screens/AddAddressScreen';
 import { AddressesScreen } from '../../features/customer/addresses/screens/AddressesScreen';
@@ -91,8 +94,10 @@ const bareHeader = new Set([
 ]);
 
 function CustomerTabs() {
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false }}>
+    <Tab.Navigator screenOptions={floatingTabBar(colors, insets)}>
       {tabs.map((s) => {
         const Icon = tabIcons[s.name as keyof typeof tabIcons];
         return (

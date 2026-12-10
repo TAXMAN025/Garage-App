@@ -128,7 +128,7 @@ export function BookingIssueScreen() {
       <Input
         testID="issue-text"
         label="Describe the problem (optional)"
-        placeholder="Rear tyre went flat near the signal…"
+        placeholder="Anything the mechanic should know"
         value={issueText}
         onChangeText={(t) => update({ issueText: t })}
         multiline

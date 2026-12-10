@@ -15,3 +15,4 @@ export { IconButton, type IconButtonProps } from './IconButton';
 export { ListRow, type ListRowProps } from './ListRow';
 export { QueryState, type QueryStateProps } from './QueryState';
 export { Screen, type ScreenProps } from './Screen';
+export { Backdrop } from './Backdrop';

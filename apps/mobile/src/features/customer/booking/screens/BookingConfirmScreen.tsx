@@ -1,3 +1,4 @@
+import { StepHeader } from '../../../../components/StepHeader';
 import { formatPaise, formatPaiseRange, type PaymentMethod } from '@garage/shared-types';
 import { space } from '@garage/ui-tokens';
 import { CommonActions, useNavigation } from '@react-navigation/native';
@@ -156,10 +157,7 @@ export function BookingConfirmScreen() {
         />
       }
     >
-      <Text variant="overline" color="secondary">
-        Step 6 of 6
-      </Text>
-      <Text variant="h1">Confirm booking</Text>
+      <StepHeader step={6} total={6} title="Confirm booking" />
       <Card style={styles.card}>
         <Text variant="h3">{service?.name}</Text>
         <Text color="secondary">

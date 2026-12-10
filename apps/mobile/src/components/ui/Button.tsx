@@ -8,10 +8,10 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { useTheme } from '../../theme';
+import { shadow, useTheme } from '../../theme';
 import { Text, type TextColor } from './Text';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSoft';
 
 export interface ButtonProps {
   label: string;
@@ -50,6 +50,7 @@ export function Button({
               : pressed
                 ? colors.primaryPressed
                 : colors.primary,
+            ...(inactive ? null : shadow('card', colors.primary)),
           },
           text: 'onPrimary',
           fg: colors.textOnPrimary,
@@ -63,15 +64,24 @@ export function Button({
           text: 'onPrimary',
           fg: colors.textOnPrimary,
         };
+      case 'dangerSoft':
+        return {
+          container: {
+            backgroundColor: colors.dangerBg,
+            opacity: inactive ? 0.5 : pressed ? 0.8 : 1,
+          },
+          text: 'danger',
+          fg: colors.danger,
+        };
       case 'secondary':
         return {
           container: {
             backgroundColor: pressed ? colors.bgTint : colors.bgCard,
-            borderWidth: 1.5,
-            borderColor: inactive ? colors.primaryDisabled : colors.primary,
+            borderWidth: 1,
+            borderColor: colors.border,
           },
-          text: 'brand',
-          fg: colors.primary,
+          text: 'primary',
+          fg: colors.textPrimary,
         };
       case 'ghost':
         return {
@@ -93,7 +103,11 @@ export function Button({
         styles.base,
         !block && styles.inline,
         palette(pressed).container,
-        variant !== 'primary' && variant !== 'danger' && inactive && styles.dimmed,
+        variant !== 'primary' &&
+          variant !== 'danger' &&
+          variant !== 'dangerSoft' &&
+          inactive &&
+          styles.dimmed,
         style,
       ]}
     >
@@ -119,8 +133,8 @@ export function Button({
 const styles = StyleSheet.create({
   base: {
     height: componentSize.buttonHeight,
-    borderRadius: radius.md,
-    paddingHorizontal: space[5],
+    borderRadius: radius.full,
+    paddingHorizontal: space[6],
     alignItems: 'center',
     justifyContent: 'center',
   },

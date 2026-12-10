@@ -50,7 +50,7 @@ const config: Config = {
         danger: { DEFAULT: colors.danger, bg: colors.dangerBg },
         ...semantic,
       },
-      fontFamily: { sans: ['var(--font-karla)'] },
+      fontFamily: { sans: ['var(--font-jakarta)'] },
       fontSize,
       spacing: Object.fromEntries(space.map((v, i) => [`g${i}`, px(v)])),
       borderRadius: {

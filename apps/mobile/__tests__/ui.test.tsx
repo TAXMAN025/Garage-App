@@ -22,7 +22,7 @@ function Providers({ children }: { children: ReactNode }) {
 const flat = (style: unknown) => StyleSheet.flatten(style as never) ?? {};
 
 describe('Text', () => {
-  it('uses Karla from tokens and tabular digits for money', async () => {
+  it('uses the token font and tabular digits for money', async () => {
     await render(
       <Providers>
         <Text variant="display" tabular>

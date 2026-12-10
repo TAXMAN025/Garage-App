@@ -17,7 +17,7 @@ export function OffersScreen() {
   return (
     <Screen testID="screen-CustomerOffers" safeTop>
       <Text variant="h1">Offers</Text>
-      <Card variant="tint" style={styles.card}>
+      <Card variant="tint" style={[styles.card, { backgroundColor: colors.accentBg }]}>
         <Text variant="h3">Refer a friend, both get ₹50</Text>
         <Text color="secondary">Your code</Text>
         <Text variant="h2" tabular>

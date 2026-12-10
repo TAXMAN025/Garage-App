@@ -24,8 +24,8 @@ export function Avatar({
   const box = { width: size, height: size, borderRadius: radius.full };
   if (uri) return <Image source={{ uri }} style={box} accessibilityIgnoresInvertColors />;
   return (
-    <View style={[box, styles.center, { backgroundColor: colors.selected }]}>
-      <Text variant={size >= 56 ? 'h3' : 'label'} color="brand">
+    <View style={[box, styles.center, { backgroundColor: colors.accentBg }]}>
+      <Text variant={size >= 56 ? 'h3' : 'label'} color="primary">
         {initials(name)}
       </Text>
     </View>

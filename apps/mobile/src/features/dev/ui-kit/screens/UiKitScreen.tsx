@@ -69,7 +69,7 @@ export function UiKitScreen() {
       <Section title="Typography">
         {(Object.keys(typography) as TypographyVariant[]).map((v) => (
           <Text key={v} variant={v}>
-            {v} · Karla {typography[v].fontWeight}
+            {v} · Plus Jakarta Sans {typography[v].fontWeight}
           </Text>
         ))}
         <Text variant="display" tabular>

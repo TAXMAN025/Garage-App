@@ -1,7 +1,15 @@
 import { colors as palette, space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { FileCheck, LifeBuoy, Settings, Star, UserRound, Wallet } from 'lucide-react-native';
+import {
+  FileCheck,
+  LifeBuoy,
+  Settings,
+  Star,
+  UserRound,
+  Wallet,
+  LogOut,
+} from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import type { MechanicStackParamList } from '../../../../app/navigation/types';
 import { Avatar, Button, ListRow, Screen, Text } from '../../../../components/ui';
@@ -25,7 +33,7 @@ export function MechanicProfileScreen() {
           <Text variant="h1">{p?.name ?? '…'}</Text>
           {p ? (
             <Text color="secondary">
-              <Star size={14} color={palette.warning} fill={palette.warning} />{' '}
+              <Star size={14} color={palette.sun[500]} fill={palette.sun[500]} />{' '}
               {p.ratingAvg.toFixed(1)} · {p.jobsCompleted} jobs ·{' '}
               {Math.round(p.acceptanceRate * 100)}% accepted
             </Text>
@@ -65,7 +73,8 @@ export function MechanicProfileScreen() {
       <Button
         testID="logout-MechanicProfile"
         label="Log out"
-        variant="danger"
+        icon={LogOut}
+        variant="dangerSoft"
         onPress={() => {
           setOnline(false);
           signOut();

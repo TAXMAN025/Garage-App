@@ -18,7 +18,12 @@ export function Card({ children, variant = 'default', onPress, style, testID }: 
     variant === 'tint'
       ? { backgroundColor: colors.bgTint }
       : variant === 'selected'
-        ? { backgroundColor: colors.selected, borderColor: colors.primary, borderWidth: 1.5 }
+        ? {
+            backgroundColor: colors.bgCard,
+            borderColor: colors.primary,
+            borderWidth: 2,
+            ...shadow('card', colors.shadow),
+          }
         : { backgroundColor: colors.bgCard, ...shadow('card', colors.shadow) };
 
   if (!onPress) {
@@ -41,6 +46,6 @@ export function Card({ children, variant = 'default', onPress, style, testID }: 
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: radius.md, padding: layout.cardPadding },
-  pressed: { opacity: 0.85 },
+  base: { borderRadius: radius.lg, padding: layout.cardPadding },
+  pressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
 });
