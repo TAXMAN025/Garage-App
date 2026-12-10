@@ -16,6 +16,7 @@ import { vehicleTypeToDb } from '../customer/vehicles.service.js';
 import { PricingService } from '../pricing/pricing.service.js';
 import { MAX_UPLOAD_BYTES, STORAGE, type StorageService } from '../storage/storage.service.js';
 import { newJobCode } from './job-code.js';
+import { JobStateMachine } from './job-state-machine.js';
 import { jobInclude, toJob } from './job.mapper.js';
 
 /** A customer can have one of these at a time (matches the one_active_job_per_customer index). */
@@ -52,8 +53,20 @@ export class JobsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly pricing: PricingService,
+    private readonly machine: JobStateMachine,
     @Inject(STORAGE) private readonly storage: StorageService,
   ) {}
+
+  /** Customer cancels their booking (through the state machine; fee rules arrive with payments). */
+  async cancel(customerId: string, jobId: string, reason: string): Promise<Job> {
+    await this.machine.transition(
+      jobId,
+      JobStatus.cancelled,
+      { type: 'customer', id: customerId },
+      { reason },
+    );
+    return this.get(customerId, jobId);
+  }
 
   /** Presigned upload for an issue photo or voice note, before the job exists. */
   createMediaUpload(customerId: string, input: JobMediaUploadInput): Promise<PresignedUpload> {
@@ -149,7 +162,7 @@ export class JobsService {
               })),
             });
           }
-          // The first status event. Later changes go only through JobStateMachine (P2.2).
+          // The first status event (∅ → searching). Every later change goes through JobStateMachine.
           await tx.jobStatusEvent.create({
             data: {
               jobId: id,

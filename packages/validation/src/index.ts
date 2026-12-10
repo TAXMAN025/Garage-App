@@ -470,3 +470,8 @@ export const jobCreateSchema = z
     'One voice note at most',
   );
 export type JobCreateInput = z.infer<typeof jobCreateSchema>;
+
+// ── Job state (P2.2) ─────────────────────────────────────────────────────────
+
+export const jobCancelSchema = z.object({ reason: z.string().trim().min(2).max(200) }).strict();
+export type JobCancelInput = z.infer<typeof jobCancelSchema>;

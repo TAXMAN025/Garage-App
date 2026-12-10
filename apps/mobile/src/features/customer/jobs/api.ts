@@ -1,6 +1,6 @@
 import type { Job, PresignedUpload, UserRole } from '@garage/shared-types';
 import type { JobCreateInput } from '@garage/validation';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { env } from '../../../config/env';
 import {
   allJobs,
@@ -91,9 +91,11 @@ export function useJobHistory(role: UserRole) {
   });
 }
 
-/** Cancel the live job (fees per policy are applied server-side). */
+/** Cancel the live job: POST /v1/customer/jobs/:id/cancel (through the job state machine). */
 export function useCancelJob(jobId: string) {
+  const qc = useQueryClient();
   return useMutation({
+    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.activeJob }),
     mutationFn: (reason: string) =>
       fromSource<{ ok: true }>({
         feature: 'jobs',
@@ -102,7 +104,10 @@ export function useCancelJob(jobId: string) {
           useJobSimulator.getState().setStatus(null);
           return res;
         },
-        api: () => http.post(`/customer/jobs/${jobId}/cancel`, { reason }),
+        api: () =>
+          http
+            .post(`/customer/jobs/${jobId}/cancel`, { reason })
+            .then(() => ({ ok: true as const })),
       }),
   });
 }

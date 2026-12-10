@@ -328,3 +328,128 @@ describe.skipIf(!process.env.DATABASE_URL)('booking (e2e)', () => {
     expect(res.body.code).toBe('phone_required');
   });
 });
+
+describe.skipIf(!process.env.DATABASE_URL)('cancel through the state machine (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let tokens: TokensService;
+  const PHONE = '+916000000901';
+  const OTHER = '+916000000902';
+
+  const cleanup = async () => {
+    const users = await prisma.user.findMany({
+      where: { phone: { in: [PHONE, OTHER] } },
+      select: { id: true },
+    });
+    const ids = users.map((u) => u.id);
+    const jobs = await prisma.job.findMany({
+      where: { customerId: { in: ids } },
+      select: { id: true },
+    });
+    await prisma.jobStatusEvent.deleteMany({ where: { jobId: { in: jobs.map((j) => j.id) } } });
+    await prisma.job.deleteMany({ where: { id: { in: jobs.map((j) => j.id) } } });
+    await prisma.vehicle.deleteMany({ where: { customerId: { in: ids } } });
+    await prisma.refreshToken.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.user.deleteMany({ where: { id: { in: ids } } });
+  };
+
+  beforeAll(async () => {
+    process.env.REDIS_URL = '';
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+    app = moduleRef.createNestApplication<NestExpressApplication>();
+    app.setGlobalPrefix('v1');
+    await app.init();
+    prisma = app.get(PrismaService);
+    tokens = app.get(TokensService);
+    await cleanup();
+  });
+
+  afterAll(async () => {
+    await cleanup();
+    await app.close();
+  });
+
+  const book = async (phone: string) => {
+    const u = await prisma.user.create({
+      data: { role: 'customer', phone, phoneVerifiedAt: new Date() },
+    });
+    const auth = `Bearer ${(await tokens.issueForLogin({ typ: 'user', sub: u.id, role: 'customer' })).accessToken}`;
+    const v = await prisma.vehicle.create({
+      data: {
+        customerId: u.id,
+        type: 'two_w',
+        brand: 'Bajaj',
+        model: 'Pulsar',
+        plateNumber: 'GJ05ZZ9999',
+      },
+    });
+    const tyre = (await prisma.service.findUniqueOrThrow({ where: { code: 'tyre_puncture' } })).id;
+    const est = await request(app.getHttpServer())
+      .post('/v1/customer/estimates')
+      .set('Authorization', auth)
+      .send({ serviceId: tyre, vehicleType: '2W', location: ADAJAN })
+      .expect(200);
+    const job = await request(app.getHttpServer())
+      .post('/v1/customer/jobs')
+      .set('Authorization', auth)
+      .send({
+        priceSnapshotId: est.body.priceSnapshotId,
+        serviceId: tyre,
+        vehicleId: v.id,
+        location: ADAJAN,
+        address: 'Adajan main road',
+      })
+      .expect(201);
+    return { auth, jobId: job.body.id as string };
+  };
+
+  it('cancels a searching job once; a racing second cancel is refused by the row lock', async () => {
+    const { auth, jobId } = await book(PHONE);
+    const [a, b] = await Promise.all([
+      request(app.getHttpServer())
+        .post(`/v1/customer/jobs/${jobId}/cancel`)
+        .set('Authorization', auth)
+        .send({ reason: 'Booked by mistake' }),
+      request(app.getHttpServer())
+        .post(`/v1/customer/jobs/${jobId}/cancel`)
+        .set('Authorization', auth)
+        .send({ reason: 'Booked by mistake' }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const loser = a.status === 409 ? a : b;
+    expect(loser.body.code).toBe('illegal_transition');
+
+    const row = await prisma.job.findUniqueOrThrow({
+      where: { id: jobId },
+      include: { statusEvents: { orderBy: { createdAt: 'asc' } } },
+    });
+    expect(row).toMatchObject({
+      status: 'cancelled',
+      cancelledBy: 'customer',
+      cancelReason: 'Booked by mistake',
+    });
+    expect(row.cancelledAt).toBeTruthy();
+    expect(row.statusEvents.map((e) => `${e.fromStatus ?? '∅'}→${e.toStatus}`)).toEqual([
+      '∅→searching',
+      'searching→cancelled',
+    ]);
+
+    // a new booking is allowed again
+    await request(app.getHttpServer())
+      .get('/v1/customer/jobs/active')
+      .set('Authorization', auth)
+      .expect(200, '');
+  });
+
+  it("can't cancel someone else's job", async () => {
+    const mine = await book(OTHER);
+    const owner = await prisma.user.findUniqueOrThrow({ where: { phone: PHONE } });
+    const ownerAuth = `Bearer ${(await tokens.issueForLogin({ typ: 'user', sub: owner.id, role: 'customer' })).accessToken}`;
+    const res = await request(app.getHttpServer())
+      .post(`/v1/customer/jobs/${mine.jobId}/cancel`)
+      .set('Authorization', ownerAuth)
+      .send({ reason: 'nope' });
+    expect(res.status).toBe(404);
+    expect(res.body.code).toBe('not_your_job');
+  });
+});

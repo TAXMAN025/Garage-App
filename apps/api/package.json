@@ -19,7 +19,8 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "prisma db seed"
+    "db:seed": "prisma db seed",
+    "test:state-machine": "vitest run src/modules/jobs --coverage --coverage.include=src/modules/jobs/job-transitions.ts --coverage.include=src/modules/jobs/job-state-machine.ts --coverage.include=src/modules/jobs/job-events.service.ts --coverage.thresholds.branches=100 --coverage.thresholds.lines=100 --coverage.thresholds.functions=100 --coverage.thresholds.statements=100 --coverage.reporter=text"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1188.0",

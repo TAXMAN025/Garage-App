@@ -3,7 +3,6 @@ import { CommonActions, useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { BottomSheet, Button, Chip, Text, useToast } from '../../../components/ui';
-import { ApiError } from '@garage/api-client';
 import { useCancelJob } from '../jobs/api';
 
 const REASONS = [
@@ -60,14 +59,8 @@ export function CancelJobSheet({
                 CommonActions.reset({ index: 0, routes: [{ name: 'CustomerTabs' }] }),
               );
             },
-            // Live cancellation needs the job state machine (P2.2).
-            onError: (e) =>
-              toast.show(
-                e instanceof ApiError && e.status === 404
-                  ? 'Cancelling from the app arrives with the next update. Call support to cancel.'
-                  : e.message,
-                'danger',
-              ),
+            // e.g. the mechanic already moved the job on: the server's message says what happened.
+            onError: (e) => toast.show(e.message, 'danger'),
           })
         }
       />

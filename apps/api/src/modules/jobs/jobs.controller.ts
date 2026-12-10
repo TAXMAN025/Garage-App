@@ -1,6 +1,8 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import type { Job, PresignedUpload } from '@garage/shared-types';
 import {
+  type JobCancelInput,
+  jobCancelSchema,
   type JobCreateInput,
   jobCreateSchema,
   type JobMediaUploadInput,
@@ -46,5 +48,15 @@ export class CustomerJobsController {
   @Get(':id')
   get(@CurrentUser() p: AuthPrincipal, @Param('id', new ParseUUIDPipe()) id: string): Promise<Job> {
     return this.jobs.get(p.sub, id);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(200)
+  cancel(
+    @CurrentUser() p: AuthPrincipal,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body(new ZodPipe(jobCancelSchema)) body: JobCancelInput,
+  ): Promise<Job> {
+    return this.jobs.cancel(p.sub, id, body.reason);
   }
 }
