@@ -67,10 +67,7 @@ export function SuratMap({ markers = [], polygons = [], drawing, onDraw, height 
   const path = (pts: GeoPoint[]) => pts.map((p) => `${toXY(p).x},${toXY(p).y}`).join(' ');
 
   return (
-    <div
-      className="relative overflow-hidden rounded-md border border-border bg-bgTint"
-      style={{ height }}
-    >
+    <div className="relative overflow-hidden rounded-lg bg-bgTint" style={{ height }}>
       <svg
         viewBox={`0 0 ${W} ${H}`}
         preserveAspectRatio="xMidYMid slice"
@@ -190,7 +187,7 @@ export function SuratMap({ markers = [], polygons = [], drawing, onDraw, height 
           );
         })}
       </svg>
-      <div className="absolute bottom-g2 left-g2 flex gap-g3 rounded-sm bg-bgCard/90 px-g3 py-g1 text-caption">
+      <div className="absolute bottom-g2 left-g2 flex gap-g3 rounded-full bg-bgCard/90 px-g3 py-g1 text-caption">
         <span className="flex items-center gap-g1">
           <span className="size-2.5 rounded-full bg-blue-900" />
           Mechanic

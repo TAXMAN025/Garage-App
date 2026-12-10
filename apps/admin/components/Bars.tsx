@@ -22,7 +22,7 @@ export function Bars({
             {format ? format(d.value) : d.value}
           </span>
           <div
-            className="w-full rounded-sm bg-primary"
+            className="w-full rounded-full bg-primary"
             style={{ height: Math.max(3, (d.value / max) * height) }}
             title={`${d.label}: ${format ? format(d.value) : d.value}`}
           />

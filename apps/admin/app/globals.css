@@ -4,7 +4,13 @@
 
 @layer base {
   body {
+    /* Soft glow like the app: tint at the top fading into the screen colour, warm haze top-right. */
     background-color: var(--g-bgScreen);
+    background-image:
+      radial-gradient(60rem 26rem at 92% -6rem, var(--g-accentBg), transparent 70%),
+      linear-gradient(180deg, var(--g-bgGlow) 0, var(--g-bgScreen) 28rem);
+    background-repeat: no-repeat;
+    background-attachment: fixed;
     color: var(--g-textPrimary);
   }
 }

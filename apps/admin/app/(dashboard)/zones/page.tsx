@@ -120,7 +120,7 @@ export default function ZonesPage() {
         <Card title="All zones">
           <ul className="flex flex-col gap-g2">
             {(zones.data ?? []).map((z) => (
-              <li key={z.id} className="flex flex-col gap-g1 rounded-sm border border-border p-g3">
+              <li key={z.id} className="flex flex-col gap-g1 rounded-md border border-border p-g3">
                 <span className="flex items-center justify-between">
                   <span className="text-bodyStrong">{z.name}</span>
                   <StatusPill status={z.isActive ? 'active' : 'inactive'} />

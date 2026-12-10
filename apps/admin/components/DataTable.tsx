@@ -90,9 +90,9 @@ export function DataTable<T>({
         </span>
         {exportName ? <ExportCsvButton name={exportName} rows={shown} columns={columns} /> : null}
       </div>
-      <div className="overflow-x-auto rounded-md border border-border bg-bgCard">
+      <div className="overflow-x-auto rounded-lg bg-bgCard shadow-card">
         <table className="w-full border-collapse text-left">
-          <thead className="bg-bgTint">
+          <thead>
             <tr>
               {columns.map((c) => (
                 <th
@@ -131,7 +131,10 @@ export function DataTable<T>({
               shown.map((row) => {
                 const link = href?.(row);
                 return (
-                  <tr key={rowKey(row)} className="border-t border-border hover:bg-bgTint">
+                  <tr
+                    key={rowKey(row)}
+                    className="border-t border-border transition-colors hover:bg-bgTint"
+                  >
                     {columns.map((c, i) => (
                       <td
                         key={c.key}

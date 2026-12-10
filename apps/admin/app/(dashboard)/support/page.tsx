@@ -33,7 +33,7 @@ export default function SupportPage() {
               <li key={x.id}>
                 <button
                   onClick={() => setSelectedId(x.id)}
-                  className={`flex w-full flex-col gap-g1 rounded-sm px-g3 py-g2 text-left ${x.id === selectedId ? 'bg-selected' : 'hover:bg-bgTint'}`}
+                  className={`flex w-full flex-col gap-g1 rounded-md px-g3 py-g2 text-left ${x.id === selectedId ? 'bg-selected' : 'hover:bg-bgTint'}`}
                 >
                   <span className="flex items-center justify-between gap-g2">
                     <span className="text-bodyStrong">{x.subject}</span>

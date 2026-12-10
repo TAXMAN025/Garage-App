@@ -72,7 +72,7 @@ function Surcharges({ zoneId }: { zoneId: string }) {
         {rows.map((s) => (
           <div
             key={s.id}
-            className="flex flex-col gap-g1 rounded-sm border border-border p-g3"
+            className="flex flex-col gap-g1 rounded-md border border-border p-g3"
             data-testid={`surcharge-${s.type}`}
           >
             <span className="flex items-center justify-between text-caption text-textSecondary">
@@ -258,7 +258,7 @@ function PriceTable({ zone }: { zone: AdminZone }) {
       />
       {notice.node}
       <LoadState loading={prices.loading} error={prices.error} onRetry={prices.reload} />
-      <div className="overflow-x-auto rounded-md border border-border bg-bgCard">
+      <div className="overflow-x-auto rounded-lg bg-bgCard shadow-card">
         <table className="w-full text-left">
           <thead className="bg-bgTint text-label text-textSecondary">
             <tr>

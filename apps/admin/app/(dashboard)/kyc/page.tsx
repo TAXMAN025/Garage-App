@@ -87,7 +87,7 @@ function Review({ id, onDone }: { id: string; onDone: (name: string, status: str
           return (
             <div
               key={d.id}
-              className="flex flex-col gap-g2 rounded-md border border-border p-g3"
+              className="flex flex-col gap-g2 rounded-lg border border-border p-g3"
               data-testid={`doc-${d.docType}`}
             >
               <a
@@ -203,7 +203,7 @@ export default function KycPage() {
               <li key={m.id}>
                 <button
                   onClick={() => setSelectedId(m.id)}
-                  className={`flex w-full items-center justify-between rounded-sm px-g3 py-g2 text-left ${m.id === current ? 'bg-selected' : 'hover:bg-bgTint'}`}
+                  className={`flex w-full items-center justify-between rounded-md px-g3 py-g2 text-left ${m.id === current ? 'bg-selected' : 'hover:bg-bgTint'}`}
                 >
                   <span className="flex flex-col">
                     <span className="text-bodyStrong">{m.name ?? m.phone}</span>

@@ -17,10 +17,7 @@ export function Card({
 }) {
   return (
     <section
-      className={cx(
-        'flex flex-col gap-g3 rounded-md border border-border bg-bgCard p-g4',
-        className,
-      )}
+      className={cx('flex flex-col gap-g4 rounded-lg bg-bgCard p-g5 shadow-card', className)}
     >
       {title || action ? (
         <header className="flex items-center justify-between gap-g3">
@@ -35,9 +32,9 @@ export function Card({
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 const variants: Record<Variant, string> = {
-  primary: 'bg-primary text-textOnPrimary hover:bg-primaryPressed disabled:bg-primaryDisabled',
-  secondary:
-    'border-[1.5px] border-primary bg-bgCard text-primary hover:bg-bgTint disabled:opacity-50',
+  primary:
+    'bg-primary text-textOnPrimary shadow-card hover:bg-primaryPressed disabled:bg-primaryDisabled disabled:shadow-none',
+  secondary: 'border border-border bg-bgCard text-textPrimary hover:bg-bgTint disabled:opacity-50',
   ghost: 'text-primary hover:bg-bgTint disabled:opacity-50',
   danger: 'bg-danger text-white hover:opacity-90 disabled:opacity-50',
 };
@@ -52,8 +49,8 @@ export function Button({
     <button
       {...rest}
       className={cx(
-        'inline-flex items-center justify-center gap-g2 rounded-md font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus',
-        size === 'md' ? 'h-control px-g5 text-button' : 'h-9 px-g3 text-label',
+        'inline-flex items-center justify-center gap-g2 rounded-full font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
+        size === 'md' ? 'h-12 px-g6 text-button' : 'h-9 px-g4 text-label',
         variants[variant],
         className,
       )}
@@ -113,21 +110,38 @@ export function StatusPill({ status }: { status: string }) {
   return <Pill tone={TONE[status] ?? 'neutral'} label={status.replace(/_/g, ' ')} />;
 }
 
+export type Tone = 'blue' | 'sun' | 'mint' | 'peach' | 'lilac';
+const toneBg: Record<Tone, string> = {
+  blue: 'bg-tone-blue',
+  sun: 'bg-tone-sun',
+  mint: 'bg-tone-mint',
+  peach: 'bg-tone-peach',
+  lilac: 'bg-tone-lilac',
+};
+
+/** KPI tile: pastel tone background (like the app's stat cards) or a white card. */
 export function KpiCard({
   label,
   value,
   hint,
   trend,
+  tone,
 }: {
   label: string;
   value: ReactNode;
   hint?: string;
   trend?: { value: string; good: boolean };
+  tone?: Tone;
 }) {
   return (
-    <div className="flex flex-col gap-g1 rounded-md border border-border bg-bgCard p-g4">
+    <div
+      className={cx(
+        'flex flex-col gap-g1 rounded-lg p-g5',
+        tone ? toneBg[tone] : 'bg-bgCard shadow-card',
+      )}
+    >
       <span className="text-caption text-textSecondary">{label}</span>
-      <span className="text-h1 tabular-nums">{value}</span>
+      <span className="text-h1 tabular-nums text-textPrimary">{value}</span>
       <span className="flex gap-g2 text-caption">
         {trend ? (
           <span className={trend.good ? 'text-success' : 'text-danger'}>{trend.value}</span>
@@ -150,7 +164,7 @@ export function PageHeader({
   return (
     <div className="flex flex-wrap items-end justify-between gap-g4">
       <div className="flex flex-col gap-g1">
-        <h1 className="text-h1">{title}</h1>
+        <h1 className="text-display">{title}</h1>
         {description ? <p className="text-body text-textSecondary">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap gap-g2">{actions}</div> : null}
@@ -177,7 +191,7 @@ export function Field({
 }
 
 export const inputClass =
-  'h-control rounded-sm border border-border bg-bgCard px-g4 text-body text-textPrimary placeholder:text-textSecondary focus:border-focus focus:bg-focusFill focus:outline-none';
+  'h-control rounded-md border border-border bg-bgCard px-g4 text-body text-textPrimary placeholder:text-textSecondary focus:border-focus focus:bg-focusFill focus:outline-none';
 
 export function Stat({ label, value }: { label: string; value: ReactNode }) {
   return (

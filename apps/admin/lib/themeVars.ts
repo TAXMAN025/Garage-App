@@ -7,5 +7,8 @@ export function semanticCssVars(scheme: ColorScheme): string {
     .join('');
 }
 
-/** Light by default, dark when the OS prefers it. Injected once in the root layout. */
-export const themeCss = `:root{${semanticCssVars('light')}color-scheme:light}@media (prefers-color-scheme: dark){:root{${semanticCssVars('dark')}color-scheme:dark}}`;
+/**
+ * Light by default (the design is light-first, like the app). Dark stays available by setting
+ * `data-theme="dark"` on <html>. Injected once in the root layout.
+ */
+export const themeCss = `:root{${semanticCssVars('light')}color-scheme:light}:root[data-theme='dark']{${semanticCssVars('dark')}color-scheme:dark}`;
