@@ -475,3 +475,34 @@ export type JobCreateInput = z.infer<typeof jobCreateSchema>;
 
 export const jobCancelSchema = z.object({ reason: z.string().trim().min(2).max(200) }).strict();
 export type JobCancelInput = z.infer<typeof jobCancelSchema>;
+
+// ── Mechanic availability and live location (P2.4) ──────────────────────────
+
+const fixPoint = z.object({
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+});
+
+export const availabilitySchema = z
+  .object({ online: z.boolean(), location: fixPoint.strict().optional() })
+  .strict();
+export type AvailabilityInput = z.infer<typeof availabilitySchema>;
+
+/** One position fix from the mechanic's foreground service (socket mechanic:location or HTTP). */
+export const locationFixSchema = fixPoint
+  .extend({
+    accuracyM: z.number().min(0).max(100_000).optional(),
+    heading: z.number().min(0).max(360).optional(),
+    speedMps: z.number().min(0).max(200).optional(),
+  })
+  .strict();
+export type LocationFixInput = z.infer<typeof locationFixSchema>;
+
+export const deviceRegisterSchema = z
+  .object({
+    fcmToken: z.string().trim().min(20).max(4096),
+    platform: z.enum(['android', 'ios']),
+    appVersion: z.string().trim().max(40).optional(),
+  })
+  .strict();
+export type DeviceRegisterInput = z.infer<typeof deviceRegisterSchema>;

@@ -194,6 +194,8 @@ export interface JobOffer {
   job: Pick<Job, 'id' | 'code' | 'service' | 'vehicle' | 'pickup' | 'issueText'>;
   distanceM: number;
   estEarning: Paise;
+  /** Short-lived signed links to the customer's issue photos. */
+  photoUrls: string[];
   sentAt: IsoDateTime;
   expiresAt: IsoDateTime;
 }
@@ -324,3 +326,15 @@ export interface SupportTicket {
   subject: string;
   createdAt: IsoDateTime;
 }
+
+// ── Mechanic availability (P2.4) ──────────────────────────────────────────────
+
+export interface MechanicAvailability {
+  online: boolean;
+  /** When the server last stored this mechanic's position (Postgres copy). */
+  locationUpdatedAt: IsoDateTime | null;
+}
+
+/** Ack for socket mechanic:location. */
+export type LocationAck =
+  { ok: true } | { ok: false; error: 'not_online' | 'invalid' | 'forbidden' };

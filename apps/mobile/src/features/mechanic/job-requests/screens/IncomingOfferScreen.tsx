@@ -1,10 +1,11 @@
 import { formatPaise, JobStatus } from '@garage/shared-types';
-import { colors as palette, space } from '@garage/ui-tokens';
+import { colors as palette, radius, space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { ApiError } from '@garage/api-client';
 import { MapPin } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { MechanicStackParamList } from '../../../../app/navigation/types';
 import { serviceIcons } from '../../../../components/ServiceIcon';
@@ -12,7 +13,16 @@ import { Button, Card, QueryState, Screen, Text, useToast } from '../../../../co
 import { LIVE_JOB_ID, useJobSimulator } from '../../../../mocks';
 import { useTheme } from '../../../../theme';
 import { formatPlate, vehicleTypeLabel } from '../../../customer/vehicles/labels';
+import { isLive } from '../../../../services/dataSource';
+import { useAvailability } from '../../availability';
+import { dispatchApi } from '../../dispatch/api';
 import { useIncomingOffer } from '../api';
+
+const closedMessage = {
+  lost: 'Another mechanic took this job',
+  expired: 'This offer has expired',
+  cancelled: 'The customer cancelled this request',
+} as const;
 
 export const OFFER_SECONDS = 45;
 const RING = 180;
@@ -65,21 +75,80 @@ export function IncomingOfferScreen() {
   const startBooking = useJobSimulator((s) => s.startBooking);
   const setStatus = useJobSimulator((s) => s.setStatus);
   const toast = useToast();
-  const [left, setLeft] = useState(OFFER_SECONDS);
+  const live = isLive('dispatch');
+  const closed = useAvailability((s) => s.closedOffer);
+  const setClosedOffer = useAvailability((s) => s.setClosedOffer);
+  const expiresAt = live ? offer.data?.expiresAt : undefined;
+  const [answering, setAnswering] = useState<'accept' | 'reject' | null>(null);
+  const [openedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(openedAt);
+  // Live offers count down to the server's expiry; the mock counts its own 45 s.
+  const left = expiresAt
+    ? Math.max(0, Math.ceil((Date.parse(expiresAt) - now) / 1000))
+    : Math.max(0, OFFER_SECONDS - Math.floor((now - openedAt) / 1000));
+  const [ringTotal] = useState(() =>
+    expiresAt ? Math.max(1, Math.ceil((Date.parse(expiresAt) - openedAt) / 1000)) : OFFER_SECONDS,
+  );
 
   useEffect(() => {
-    if (left <= 0) {
-      toast.show('Offer expired');
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, []);
+
+  useEffect(() => {
+    if (left > 0 || answering) return;
+    toast.show('Offer expired');
+    navigation.goBack();
+  }, [left, answering, navigation, toast]);
+
+  // The server closed this offer (someone else won, it expired, the customer cancelled).
+  useEffect(() => {
+    if (!live || !closed || closed.offerId !== offer.data?.id || answering) return;
+    setClosedOffer(null);
+    toast.show(closedMessage[closed.reason]);
+    navigation.goBack();
+  }, [live, closed, offer.data?.id, answering, setClosedOffer, toast, navigation]);
+
+  const acceptLive = async (o: { id: string; job: { code: string } }) => {
+    setAnswering('accept');
+    try {
+      await dispatchApi.accept(o.id);
+      toast.show(`Job ${o.job.code} is yours`, 'success');
+    } catch (e) {
+      const code = e instanceof ApiError ? (e.body as { code?: string } | null)?.code : undefined;
+      toast.show(
+        code === 'offer_taken'
+          ? closedMessage.lost
+          : code === 'offer_expired'
+            ? closedMessage.expired
+            : 'Could not accept. Try again.',
+        'danger',
+      );
+    } finally {
+      setAnswering(null);
       navigation.goBack();
-      return;
     }
-    const t = setTimeout(() => setLeft(left - 1), 1000);
-    return () => clearTimeout(t);
-  }, [left, navigation, toast]);
+  };
+
+  const rejectLive = async (id: string) => {
+    setAnswering('reject');
+    try {
+      await dispatchApi.reject(id);
+    } catch {
+      // Expired or taken meanwhile: nothing to undo.
+    } finally {
+      setAnswering(null);
+      navigation.goBack();
+    }
+  };
 
   const accept = () => {
     const o = offer.data;
     if (!o) return;
+    if (live) {
+      void acceptLive(o);
+      return;
+    }
     // Mock: POST /v1/mechanic/offers/:id/accept (SELECT … FOR UPDATE on the server: first accept wins).
     startBooking({
       service: o.job.service,
@@ -103,13 +172,18 @@ export function IncomingOfferScreen() {
             testID="offer-accept"
             label="Accept job"
             onPress={accept}
-            disabled={!offer.data}
+            disabled={!offer.data || answering !== null}
+            loading={answering === 'accept'}
           />
           <Button
             testID="offer-reject"
             label="Reject"
             variant="ghost"
-            onPress={() => navigation.goBack()}
+            disabled={answering !== null}
+            loading={answering === 'reject'}
+            onPress={() =>
+              live && offer.data ? void rejectLive(offer.data.id) : navigation.goBack()
+            }
           />
         </>
       }
@@ -117,7 +191,7 @@ export function IncomingOfferScreen() {
       <Text variant="overline" color="secondary" align="center">
         New job request
       </Text>
-      <CountdownRing seconds={left} total={OFFER_SECONDS} />
+      <CountdownRing seconds={left} total={ringTotal} />
       <QueryState query={offer} skeletonRows={2} testID="offer">
         {(o) => {
           if (!o) return <Text align="center">No offer</Text>;
@@ -140,6 +214,22 @@ export function IncomingOfferScreen() {
                   {vehicleTypeLabel[o.job.vehicle.type]} · {formatPlate(o.job.vehicle.plateNumber)}
                 </Text>
                 {o.job.issueText ? <Text>“{o.job.issueText}”</Text> : null}
+                {o.photoUrls.length ? (
+                  <ScrollView
+                    horizontal
+                    contentContainerStyle={styles.photos}
+                    testID="offer-photos"
+                  >
+                    {o.photoUrls.map((uri) => (
+                      <Image
+                        key={uri}
+                        source={{ uri }}
+                        style={styles.photo}
+                        accessibilityLabel="Issue photo"
+                      />
+                    ))}
+                  </ScrollView>
+                ) : null}
                 <View style={styles.row}>
                   <MapPin size={18} color={palette.blue[500]} />
                   <Text style={styles.flex}>
@@ -168,4 +258,6 @@ const styles = StyleSheet.create({
   earning: { alignItems: 'center', gap: space[1] },
   card: { gap: space[2] },
   row: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  photos: { gap: space[2] },
+  photo: { width: 96, height: 96, borderRadius: radius.md },
 });

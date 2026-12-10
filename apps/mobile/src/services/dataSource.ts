@@ -1,7 +1,19 @@
 import { env } from '../config/env';
 
 /** Backend features that can be switched to the real API one at a time (LIVE_FEATURES). */
-export type LiveFeature = 'profile' | 'vehicles' | 'addresses' | 'kyc' | 'catalogue' | 'jobs';
+export type LiveFeature =
+  | 'profile'
+  | 'vehicles'
+  | 'addresses'
+  | 'kyc'
+  | 'catalogue'
+  | 'jobs'
+  /** Mechanic online toggle, live location, socket offers (P2.4). */
+  | 'dispatch';
+
+export function isLive(feature: LiveFeature): boolean {
+  return !env.useMocks || env.liveFeatures.has(feature);
+}
 
 /**
  * Every feature hook fetches through this: mocks when USE_MOCKS=true, the API otherwise.

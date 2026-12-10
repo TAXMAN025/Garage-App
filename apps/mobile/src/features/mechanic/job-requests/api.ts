@@ -10,8 +10,10 @@ export function useIncomingOffer() {
     queryKey: queryKeys.incomingOffer,
     queryFn: () =>
       fromSource<JobOffer | null>({
+        feature: 'dispatch',
         mock: () => mockResponse(incomingOffer),
-        api: () => http.get('/mechanic/offers/current'),
+        // The API answers an empty body when there is no open offer.
+        api: async () => (await http.get<JobOffer | null>('/mechanic/offers/current')) ?? null,
       }),
   });
 }

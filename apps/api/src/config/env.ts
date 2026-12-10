@@ -29,6 +29,13 @@ const schema = z.object({
   S3_BUCKET: z.string().default(''),
   S3_ACCESS_KEY_ID: z.string().default(''),
   S3_SECRET_ACCESS_KEY: z.string().default(''),
+  /** How often a mechanic's live position is copied from Redis GEO to Postgres. */
+  LOCATION_PERSIST_SECONDS: z.coerce.number().int().min(1).max(300).default(30),
+  /** Firebase service account for FCM HTTP v1. All three empty = pushes are logged, not sent. */
+  FCM_PROJECT_ID: z.string().default(''),
+  FCM_CLIENT_EMAIL: z.string().default(''),
+  /** PEM private key; literal \n sequences are turned into newlines. */
+  FCM_PRIVATE_KEY: z.string().default(''),
 });
 
 export type Env = z.infer<typeof schema>;

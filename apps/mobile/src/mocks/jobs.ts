@@ -182,6 +182,7 @@ export const incomingOffer: JobOffer = {
   },
   distanceM: 1800,
   estEarning: rupees(312),
+  photoUrls: [],
   sentAt: minutesAgo(0),
   expiresAt: minutesFromNow(0.75),
 };

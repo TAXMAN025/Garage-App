@@ -13,6 +13,8 @@ import {
   JobInProgressScreen,
   JobNavigateScreen,
 } from '../../features/mechanic/active-job/screens/ActiveJobScreens';
+import { DispatchController } from '../../features/mechanic/dispatch/DispatchController';
+import { GoOnlineScreen } from '../../features/mechanic/dispatch/screens/GoOnlineScreen';
 import { EarningsScreen } from '../../features/mechanic/earnings/screens/EarningsScreen';
 import { PayoutsScreen } from '../../features/mechanic/earnings/screens/PayoutsScreen';
 import { MechanicJobsScreen } from '../../features/mechanic/history/screens/MechanicJobsScreen';
@@ -48,6 +50,7 @@ const tabs = buildScreens(mechanicTabs, {
 
 const real: Partial<Record<keyof MechanicStackParamList, ComponentType>> = {
   IncomingOffer: IncomingOfferScreen,
+  GoOnline: GoOnlineScreen,
   JobNavigate: JobNavigateScreen,
   JobArrived: JobArrivedScreen,
   JobDiagnosis: JobDiagnosisScreen,
@@ -102,22 +105,29 @@ function MechanicTabs() {
 /** Only mounted for mechanics with approved KYC (see selectAppStack). */
 export function MechanicNavigator() {
   return (
-    <Stack.Navigator screenOptions={{ headerShadowVisible: false }}>
-      <Stack.Screen name="MechanicTabs" component={MechanicTabs} options={{ headerShown: false }} />
-      {screens.map((s) => (
+    <>
+      <DispatchController />
+      <Stack.Navigator screenOptions={{ headerShadowVisible: false }}>
         <Stack.Screen
-          key={s.name}
-          name={s.name as keyof MechanicStackParamList}
-          component={s.component}
-          options={{
-            title: s.title,
-            presentation: s.presentation,
-            headerShown: s.presentation !== 'fullScreenModal',
-            headerBackVisible: !noBack.has(s.name),
-            gestureEnabled: !noBack.has(s.name),
-          }}
+          name="MechanicTabs"
+          component={MechanicTabs}
+          options={{ headerShown: false }}
         />
-      ))}
-    </Stack.Navigator>
+        {screens.map((s) => (
+          <Stack.Screen
+            key={s.name}
+            name={s.name as keyof MechanicStackParamList}
+            component={s.component}
+            options={{
+              title: s.title,
+              presentation: s.presentation,
+              headerShown: s.presentation !== 'fullScreenModal',
+              headerBackVisible: !noBack.has(s.name),
+              gestureEnabled: !noBack.has(s.name),
+            }}
+          />
+        ))}
+      </Stack.Navigator>
+    </>
   );
 }

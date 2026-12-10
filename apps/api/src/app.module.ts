@@ -10,6 +10,7 @@ import { AuthModule } from './modules/auth/auth.module.js';
 import { CustomerModule } from './modules/customer/customer.module.js';
 import { MechanicModule } from './modules/mechanic/mechanic.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
+import { DispatchModule } from './modules/dispatch/dispatch.module.js';
 import { MatchingModule } from './modules/matching/matching.module.js';
 import { MeModule } from './modules/me/me.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
@@ -28,6 +29,7 @@ import { StorageModule } from './modules/storage/storage.module.js';
     PricingModule,
     JobsModule,
     MatchingModule,
+    DispatchModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_FILTER, useClass: DatabaseUnavailableFilter }],

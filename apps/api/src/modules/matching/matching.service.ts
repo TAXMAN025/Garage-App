@@ -20,6 +20,7 @@ import { jobInclude, toJob } from '../jobs/job.mapper.js';
 import { estEarning, OFFER_BATCH, radiusSteps } from './matching-rules.js';
 import { OFFER_SCHEDULER, type OfferScheduler } from './offer-scheduler.js';
 import { OfferEventsService } from './offer-events.service.js';
+import { STORAGE, type StorageService } from '../storage/storage.service.js';
 
 /**
  * Matching and the offer loop (docs/ARCHITECTURE.md): offer the job to the nearest eligible
@@ -38,6 +39,7 @@ export class MatchingService implements OnModuleInit, OnModuleDestroy {
     private readonly jobEvents: JobEventsService,
     private readonly offers: OfferEventsService,
     @Inject(OFFER_SCHEDULER) private readonly scheduler: OfferScheduler,
+    @Inject(STORAGE) private readonly storage: StorageService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(ENV) private readonly env: Env,
   ) {}
@@ -300,6 +302,12 @@ export class MatchingService implements OnModuleInit, OnModuleDestroy {
     ]);
     const point = (await jobPoints(this.prisma, [jobId])).get(jobId)?.pickup;
     if (!job || !point) return [];
+    const media = await this.prisma.jobMedia.findMany({
+      where: { jobId, kind: 'issue_photo' },
+      orderBy: { createdAt: 'asc' },
+      select: { fileKey: true },
+    });
+    const photoUrls = await Promise.all(media.map((m) => this.storage.presignDownload(m.fileKey)));
     const VT = { two_w: '2W', four_w: '4W', commercial: 'commercial' } as const;
     return rows.map((o) => ({
       mechanicId: o.mechanicId,
@@ -328,6 +336,7 @@ export class MatchingService implements OnModuleInit, OnModuleDestroy {
         },
         distanceM: o.distanceM ?? 0,
         estEarning: Number(o.estEarning ?? 0),
+        photoUrls,
         sentAt: o.sentAt.toISOString(),
         expiresAt: o.expiresAt.toISOString(),
       },

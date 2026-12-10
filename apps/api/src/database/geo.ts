@@ -360,6 +360,23 @@ export const setMechanicLocation = async (
      WHERE user_id = ${mechanicId}::uuid`;
 };
 
+/**
+ * Throttled Postgres copy of a live position, written only while the mechanic is online.
+ * Returns false when they are offline (or not a mechanic), so the caller can drop the fix.
+ */
+export const persistOnlineLocation = async (
+  db: RawSqlClient,
+  mechanicId: string,
+  p: LngLat,
+  at = new Date(),
+): Promise<boolean> => {
+  const n = await db.$executeRaw`
+    UPDATE mechanic_profiles
+       SET current_location = ${pointSql(p)}, location_updated_at = ${at}, updated_at = now()
+     WHERE user_id = ${mechanicId}::uuid AND is_online`;
+  return n === 1;
+};
+
 export interface EligibleQuery {
   jobId: string;
   point: LngLat;

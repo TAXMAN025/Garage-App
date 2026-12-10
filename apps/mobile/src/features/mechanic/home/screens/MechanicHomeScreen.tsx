@@ -13,7 +13,8 @@ import { useTheme } from '../../../../theme';
 import { useAuthStore } from '../../../auth/store';
 import { mechanicRoutesForStatus } from '../../active-job/liveRoutes';
 import { useMechanicActiveJob } from '../../active-job/useMechanicJob';
-import { useAvailability } from '../../availability';
+import { useOnlineToggle } from '../../dispatch/useOnlineToggle';
+import { isLive } from '../../../../services/dataSource';
 import { useEarnings } from '../../earnings/api';
 
 const AUTO_OFFER_MS = 6000;
@@ -21,7 +22,7 @@ const AUTO_OFFER_MS = 6000;
 export function MechanicHomeScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<MechanicStackParamList>>();
   const name = useAuthStore((s) => s.session?.name ?? '');
-  const { isOnline, setOnline } = useAvailability();
+  const { isOnline, toggle, busy } = useOnlineToggle();
   const autoSimulate = useMockSettings((s) => s.autoSimulate);
   const earnings = useEarnings('day');
   const active = useMechanicActiveJob();
@@ -31,7 +32,7 @@ export function MechanicHomeScreen() {
 
   // Mock: an offer arrives a few seconds after going online.
   useEffect(() => {
-    if (!isOnline || job || !autoSimulate) return;
+    if (!isOnline || job || !autoSimulate || isLive('dispatch')) return;
     const t = setTimeout(() => navigation.navigate('IncomingOffer'), AUTO_OFFER_MS);
     return () => clearTimeout(t);
   }, [isOnline, job, autoSimulate, navigation]);
@@ -76,7 +77,8 @@ export function MechanicHomeScreen() {
           testID="online-toggle"
           accessibilityLabel="Online"
           value={isOnline}
-          onValueChange={setOnline}
+          disabled={busy}
+          onValueChange={(on) => void toggle(on)}
           trackColor={{ true: colors.success, false: colors.border }}
           style={styles.switch}
         />

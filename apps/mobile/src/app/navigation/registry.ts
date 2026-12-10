@@ -312,6 +312,10 @@ export const mechanicTabs: Registry<MechanicTabParamList> = {
 };
 
 export const mechanicScreens: Registry<Omit<MechanicStackParamList, 'MechanicTabs'>> = {
+  GoOnline: {
+    title: 'Before you go online',
+    description: 'Location, notifications and full-screen offers, each explained.',
+  },
   IncomingOffer: {
     title: 'New job request',
     description: 'Full screen, 45 s countdown ring, earnings, accept / reject.',

@@ -72,6 +72,8 @@ export type MechanicTabParamList = {
 export type MechanicStackParamList = {
   MechanicTabs: NavigatorScreenParams<MechanicTabParamList>;
   IncomingOffer: undefined;
+  /** Permission explainer before the first time online. */
+  GoOnline: undefined;
   // active job
   JobNavigate: JobParams;
   JobArrived: JobParams;
