@@ -28,6 +28,7 @@ const [imran] = mechanics as [MechanicSummary, ...MechanicSummary[]];
 
 /** The signed-in mechanic (approved). */
 export const mechanicProfile: MechanicProfile = {
+  homeArea: 'Adajan',
   ...imran,
   kycStatus: 'approved',
   isOnline: false,

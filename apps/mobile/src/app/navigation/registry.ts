@@ -280,6 +280,7 @@ export const mechanicOnboardingScreens: Registry<MechanicOnboardingParamList> = 
     data: 'mechanicProfile',
     links: [{ label: 'Fix a document', to: 'KycDocuments' }],
   },
+  AddPhone: { title: 'Mobile number', description: 'Verify a phone before KYC (email signups).' },
 };
 
 // ── Mechanic (approved) ──────────────────────────────────────────────────────

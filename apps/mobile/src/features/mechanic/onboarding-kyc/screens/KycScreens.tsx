@@ -9,16 +9,22 @@ import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import type { MechanicOnboardingParamList } from '../../../../app/navigation/types';
 import { Button, Card, Chip, Input, QueryState, Text, useToast } from '../../../../components/ui';
 import { useTheme } from '../../../../theme';
+import { ifscSchema } from '@garage/validation';
+import { authErrorMessage } from '../../../auth/api';
 import { useAuthStore } from '../../../auth/store';
 import { vehicleTypeLabel } from '../../../customer/vehicles/labels';
-import { useCatalogueOptions } from '../../profile/api';
+import { useMe } from '../../../shared/profile/api';
+import { useCatalogueOptions, useMechanicProfile } from '../../profile/api';
+import { uploadKycFile, useSubmitKyc } from '../api';
 import { KycStep } from '../KycStep';
 import { docLabel, type KycDocType, REQUIRED_DOCS, useKycStore } from '../store';
 
 type Nav = NativeStackNavigationProp<MechanicOnboardingParamList>;
 const useNav = () => useNavigation<Nav>();
 
-async function pickImage(source: 'camera' | 'library'): Promise<string | null> {
+async function pickImage(
+  source: 'camera' | 'library',
+): Promise<{ uri: string; type?: string } | null> {
   const opts = {
     mediaType: 'photo' as const,
     quality: 0.8 as const,
@@ -29,7 +35,8 @@ async function pickImage(source: 'camera' | 'library'): Promise<string | null> {
     source === 'camera'
       ? await launchCamera({ ...opts, cameraType: 'front' })
       : await launchImageLibrary(opts);
-  return res.assets?.[0]?.uri ?? null;
+  const asset = res.assets?.[0];
+  return asset?.uri ? { uri: asset.uri, type: asset.type } : null;
 }
 
 // ── 1. Info ──────────────────────────────────────────────────────────────────
@@ -37,6 +44,8 @@ export function KycInfoScreen() {
   const navigation = useNav();
   const { name, homeArea, photoUri, update } = useKycStore();
   const sessionName = useAuthStore((s) => s.session?.name ?? '');
+  const me = useMe().data;
+  const toast = useToast();
   const { colors } = useTheme();
   const displayName = name || sessionName;
 
@@ -48,7 +57,9 @@ export function KycInfoScreen() {
       canNext={displayName.trim().length >= 2 && homeArea.trim().length >= 3}
       onNext={() => {
         if (!name) update({ name: sessionName });
-        navigation.navigate('KycSkills');
+        // A verified phone is required before KYC (payouts, masked calls).
+        if (me && !me.phoneVerifiedAt) navigation.navigate('AddPhone', { reason: 'kyc' });
+        else navigation.navigate('KycSkills');
       }}
     >
       <View style={styles.photoRow}>
@@ -69,8 +80,15 @@ export function KycInfoScreen() {
           variant="secondary"
           block={false}
           onPress={async () => {
-            const uri = await pickImage('library');
-            if (uri) update({ photoUri: uri });
+            const picked = await pickImage('library');
+            if (!picked) return;
+            update({ photoUri: picked.uri, avatarKey: null });
+            try {
+              update({ avatarKey: await uploadKycFile('avatar', picked.uri, picked.type) });
+            } catch (e) {
+              update({ photoUri: null });
+              toast.show(authErrorMessage(e, 'Photo upload failed'), 'danger');
+            }
           }}
         />
       </View>
@@ -197,8 +215,17 @@ function DocumentRow({ type }: { type: KycDocType }) {
   const [last4, setLast4] = useState(doc?.last4 ?? '');
 
   const upload = async () => {
-    const uri = await pickImage(type === 'selfie' ? 'camera' : 'library');
-    if (uri) setDocument(type, { uri, last4: needsNumber ? last4 || null : null });
+    const picked = await pickImage(type === 'selfie' ? 'camera' : 'library');
+    if (!picked) return;
+    const base = { uri: picked.uri, last4: needsNumber ? last4 || null : null };
+    setDocument(type, { ...base, fileKey: null, upload: 'uploading' });
+    try {
+      const fileKey = await uploadKycFile(type, picked.uri, picked.type);
+      const current = useKycStore.getState().documents[type];
+      setDocument(type, { ...base, last4: current?.last4 ?? base.last4, fileKey, upload: 'done' });
+    } catch {
+      setDocument(type, { ...base, fileKey: null, upload: 'error' });
+    }
   };
 
   return (
@@ -208,8 +235,17 @@ function DocumentRow({ type }: { type: KycDocType }) {
           {docLabel[type]}
           {REQUIRED_DOCS.includes(type) ? '' : ' (optional)'}
         </Text>
-        {doc ? <CircleCheck size={22} color={colors.success} /> : null}
+        {doc?.upload === 'done' ? <CircleCheck size={22} color={colors.success} /> : null}
       </View>
+      {doc?.upload === 'uploading' ? (
+        <Text variant="caption" color="secondary" testID={`kyc-uploading-${type}`}>
+          Uploading…
+        </Text>
+      ) : doc?.upload === 'error' ? (
+        <Text variant="caption" color="danger">
+          Upload failed. Try again.
+        </Text>
+      ) : null}
       {needsNumber ? (
         <Input
           label="Last 4 digits"
@@ -235,19 +271,72 @@ function DocumentRow({ type }: { type: KycDocType }) {
   );
 }
 
+const draftReady = (
+  t: KycDocType,
+  d: ReturnType<typeof useKycStore.getState>['documents'][KycDocType],
+) => !!d && d.upload === 'done' && !!d.fileKey && (t === 'selfie' || d.last4?.length === 4);
+
+/** Documents picked in this session, ready to send. */
+const draftDocuments = (documents: ReturnType<typeof useKycStore.getState>['documents']) =>
+  (Object.keys(documents) as KycDocType[]).flatMap((t) => {
+    const d = documents[t];
+    return d && draftReady(t, d) && d.fileKey
+      ? [{ docType: t, fileKey: d.fileKey, last4: t === 'selfie' ? null : d.last4 }]
+      : [];
+  });
+
 export function KycDocumentsScreen() {
   const navigation = useNav();
   const documents = useKycStore((s) => s.documents);
-  const complete = REQUIRED_DOCS.every(
-    (t) => documents[t] && (t === 'selfie' || documents[t]?.last4?.length === 4),
-  );
+  const session = useAuthStore((s) => s.session);
+  const signIn = useAuthStore((s) => s.signIn);
+  const profile = useMechanicProfile();
+  const submitKyc = useSubmitKyc();
+  const toast = useToast();
+  const resubmitting = session?.role === 'mechanic' && session.kycStatus === 'rejected';
+  const onFile = (t: KycDocType) =>
+    profile.data?.documents.some((d) => d.docType === t && d.status !== 'rejected') ?? false;
+  const busy = Object.values(documents).some((d) => d?.upload === 'uploading');
+  const complete =
+    !busy &&
+    REQUIRED_DOCS.every((t) => draftReady(t, documents[t]) || (resubmitting && onFile(t))) &&
+    (!resubmitting || draftDocuments(documents).length > 0);
+
+  // After a rejection, send only the replaced documents with the details already on file.
+  const resubmit = () => {
+    const p = profile.data;
+    if (!p || session?.role !== 'mechanic') return;
+    submitKyc.mutate(
+      {
+        name: p.name,
+        homeArea: p.homeArea ?? '',
+        avatarKey: null,
+        skillIds: p.skills.map((x) => x.id),
+        vehicleTypes: p.vehicleTypes,
+        equipmentIds: p.equipment.map((x) => x.id),
+        documents: draftDocuments(documents),
+      },
+      {
+        onSuccess: (updated) => {
+          signIn({ ...session, kycStatus: updated.kycStatus });
+          useKycStore.getState().reset();
+          navigation.reset({ index: 0, routes: [{ name: 'KycUnderReview' }] });
+          toast.show('Resubmitted for review', 'success');
+        },
+        onError: (e) => toast.show(authErrorMessage(e, 'Could not resubmit'), 'danger'),
+      },
+    );
+  };
+
   return (
     <KycStep
       testID="screen-KycDocuments"
       step={5}
       title="Documents"
       canNext={complete}
-      onNext={() => navigation.navigate('KycBank')}
+      nextLabel={resubmitting ? 'Submit again' : undefined}
+      loading={submitKyc.isPending}
+      onNext={() => (resubmitting ? resubmit() : navigation.navigate('KycBank'))}
     >
       <Text color="secondary">
         Clear photos, all four corners visible. Files are stored privately and only seen by our
@@ -261,7 +350,6 @@ export function KycDocumentsScreen() {
 }
 
 // ── 6. Bank ──────────────────────────────────────────────────────────────────
-const IFSC = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
 export function KycBankScreen() {
   const navigation = useNav();
@@ -270,23 +358,43 @@ export function KycBankScreen() {
   const session = useAuthStore((s) => s.session);
   const signIn = useAuthStore((s) => s.signIn);
   const toast = useToast();
+  const submitKyc = useSubmitKyc();
   const [account, setAccount] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const hasBank = bank.holder.trim().length > 2 && account.length >= 9 && IFSC.test(bank.ifsc);
-  const hasUpi = /^[\w.-]+@[\w]+$/.test(bank.upiId);
+  const ifscOk = ifscSchema.safeParse(bank.ifsc).success;
+  const hasBank = bank.holder.trim().length > 2 && account.length >= 9 && ifscOk;
+  const hasUpi = /^[\w.-]{2,}@[a-zA-Z]{2,}$/.test(bank.upiId);
 
   const submit = () => {
     if (!session || session.role !== 'mechanic') return;
-    setSubmitting(true);
-    // Mock: POST /v1/mechanic/kyc. The full account number goes to the server once; only last 4 are kept.
-    update({ bank: { ...bank, accountLast4: account.slice(-4) } });
-    setAccount('');
-    setTimeout(() => {
-      setSubmitting(false);
-      signIn({ ...session, kycStatus: 'submitted' });
-      navigation.reset({ index: 0, routes: [{ name: 'KycUnderReview' }] });
-      toast.show('Submitted for review', 'success');
-    }, 600);
+    const k = useKycStore.getState();
+    // The full account number goes to the server once over TLS; only the last 4 digits are kept.
+    submitKyc.mutate(
+      {
+        name: (k.name || session.name).trim(),
+        homeArea: k.homeArea.trim(),
+        avatarKey: k.avatarKey,
+        skillIds: k.skillIds,
+        vehicleTypes: k.vehicleTypes,
+        equipmentIds: k.equipmentIds,
+        documents: draftDocuments(k.documents),
+        bank: {
+          ...(hasBank
+            ? { holder: bank.holder.trim(), accountNumber: account, ifsc: bank.ifsc }
+            : {}),
+          ...(hasUpi ? { upiId: bank.upiId } : {}),
+        },
+      },
+      {
+        onSuccess: (profile) => {
+          update({ bank: { ...bank, accountLast4: account.slice(-4) } });
+          setAccount('');
+          signIn({ ...session, name: profile.name || session.name, kycStatus: profile.kycStatus });
+          navigation.reset({ index: 0, routes: [{ name: 'KycUnderReview' }] });
+          toast.show('Submitted for review', 'success');
+        },
+        onError: (e) => toast.show(authErrorMessage(e, 'Could not submit. Try again.'), 'danger'),
+      },
+    );
   };
 
   return (
@@ -296,7 +404,7 @@ export function KycBankScreen() {
       title="Where should we pay you?"
       nextLabel="Submit for review"
       canNext={hasBank || hasUpi}
-      loading={submitting}
+      loading={submitKyc.isPending}
       onNext={submit}
     >
       <Input
@@ -321,7 +429,7 @@ export function KycBankScreen() {
         placeholder="HDFC0001234"
         value={bank.ifsc}
         onChangeText={(t) => update({ bank: { ...bank, ifsc: t.toUpperCase().trim() } })}
-        error={bank.ifsc && !IFSC.test(bank.ifsc) ? 'IFSC looks like HDFC0001234' : undefined}
+        error={bank.ifsc && !ifscOk ? 'IFSC looks like HDFC0001234' : undefined}
       />
       <Text color="secondary" align="center">
         or

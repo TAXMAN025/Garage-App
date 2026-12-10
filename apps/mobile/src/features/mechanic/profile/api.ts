@@ -20,8 +20,13 @@ export function useMechanicProfile() {
     queryKey: [...queryKeys.mechanicProfile, kycStatus],
     queryFn: () =>
       fromSource<MechanicProfile>({
+        feature: 'kyc',
         mock: () =>
-          mockResponse(kycStatus === 'approved' ? mechanicProfile : pendingMechanicProfile),
+          mockResponse(
+            kycStatus === 'approved'
+              ? mechanicProfile
+              : { ...pendingMechanicProfile, kycStatus: kycStatus ?? 'submitted' },
+          ),
         api: () => http.get('/mechanic/profile'),
       }),
   });
@@ -33,6 +38,7 @@ export function useCatalogueOptions() {
     queryKey: queryKeys.catalogueOptions,
     queryFn: () =>
       fromSource<{ skills: Skill[]; equipment: Equipment[] }>({
+        feature: 'kyc',
         mock: () => mockResponse({ skills, equipment }),
         api: () => http.get('/catalogue/options'),
       }),

@@ -144,3 +144,86 @@ export type AddressUpdateInput = z.infer<typeof addressUpdateSchema>;
 export const phoneOtpSendSchema = z.object({ phone: phoneSchema }).strict();
 export const phoneOtpVerifySchema = z.object({ phone: phoneSchema, code: otpCodeSchema }).strict();
 export type PhoneOtpVerifyInput = z.infer<typeof phoneOtpVerifySchema>;
+
+// ── Mechanic KYC (P1.2) ──────────────────────────────────────────────────────
+
+export const kycDocTypeSchema = z.enum([
+  'aadhaar',
+  'pan',
+  'driving_licence',
+  'vehicle_rc',
+  'selfie',
+]);
+export type KycDocTypeInput = z.infer<typeof kycDocTypeSchema>;
+/** Documents every mechanic must have before review. */
+export const REQUIRED_KYC_DOCS = ['aadhaar', 'driving_licence', 'selfie'] as const;
+
+export const uploadContentTypeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+
+/** Ask for a presigned upload URL for one KYC document or the profile photo. */
+export const kycUploadRequestSchema = z
+  .object({
+    purpose: z.union([kycDocTypeSchema, z.literal('avatar')]),
+    contentType: uploadContentTypeSchema,
+  })
+  .strict();
+export type KycUploadRequest = z.infer<typeof kycUploadRequestSchema>;
+
+/** Only the last 4 characters of an ID number are ever sent or stored. */
+export const idLast4Schema = z.string().regex(/^[0-9A-Za-z]{4}$/, 'Enter the last 4 characters');
+export const ifscSchema = z
+  .string()
+  .transform((v) => v.trim().toUpperCase())
+  .pipe(z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/, 'IFSC looks like HDFC0001234'));
+export const upiSchema = z
+  .string()
+  .trim()
+  .regex(/^[\w.-]{2,}@[a-zA-Z]{2,}$/, 'UPI ID looks like name@okhdfc');
+
+export const kycDocumentInputSchema = z
+  .object({
+    docType: kycDocTypeSchema,
+    fileKey: z.string().min(1).max(300),
+    last4: idLast4Schema.nullable().default(null),
+  })
+  .strict()
+  .refine((d) => d.docType === 'selfie' || d.last4 !== null, {
+    message: 'Last 4 characters are required for ID documents',
+    path: ['last4'],
+  });
+
+export const kycBankSchema = z
+  .object({
+    holder: z.string().trim().min(3).max(120).optional(),
+    /** Sent once over TLS; the server keeps only the last 4 digits. */
+    accountNumber: z
+      .string()
+      .regex(/^\d{9,18}$/, 'Account number is 9 to 18 digits')
+      .optional(),
+    ifsc: ifscSchema.optional(),
+    upiId: upiSchema.optional(),
+  })
+  .strict()
+  .refine(
+    (b) => (b.holder && b.accountNumber && b.ifsc) || b.upiId,
+    'Add a bank account or a UPI ID',
+  );
+
+/**
+ * Submit (or resubmit) KYC. Documents not included keep their current row, so a resubmission after a
+ * rejection only needs the replaced documents.
+ */
+export const kycSubmitSchema = z
+  .object({
+    name: z.string().trim().min(2).max(120),
+    homeArea: z.string().trim().min(3).max(80),
+    avatarKey: z.string().min(1).max(300).nullable().default(null),
+    skillIds: z.array(z.uuid()).min(1, 'Pick at least one skill').max(20),
+    vehicleTypes: z.array(vehicleTypeSchema).min(1, 'Pick at least one vehicle type'),
+    equipmentIds: z.array(z.uuid()).max(20).default([]),
+    documents: z.array(kycDocumentInputSchema).max(10),
+    /** Optional on resubmission when an account is already on file (it is kept). */
+    bank: kycBankSchema.optional(),
+  })
+  .strict();
+export type KycSubmitInput = z.infer<typeof kycSubmitSchema>;

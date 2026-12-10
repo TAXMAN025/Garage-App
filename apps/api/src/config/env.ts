@@ -16,6 +16,17 @@ const schema = z.object({
   OTP_HASH_SECRET: z.string().min(16),
   /** Accepts OTP 123456 and sends nothing. NEVER true in production (refused at startup). */
   OTP_DEV_MODE: bool,
+  /** Base URL the apps reach the API at; used in local-storage signed URLs. */
+  PUBLIC_API_URL: z.string().default(''),
+  /** 'local' = files on disk behind HMAC-signed URLs (dev only); 's3' = S3-compatible private bucket. */
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  STORAGE_LOCAL_DIR: z.string().default('.storage'),
+  STORAGE_SIGNING_SECRET: z.string().default(''),
+  S3_ENDPOINT: z.string().default(''),
+  S3_REGION: z.string().default('ap-south-1'),
+  S3_BUCKET: z.string().default(''),
+  S3_ACCESS_KEY_ID: z.string().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().default(''),
 });
 
 export type Env = z.infer<typeof schema>;
@@ -30,7 +41,20 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
     throw new Error(`Invalid environment (see apps/api/.env.example): ${problems}`);
   }
   const env = parsed.data;
+  if (!env.PUBLIC_API_URL) env.PUBLIC_API_URL = `http://localhost:${env.PORT}`;
+  if (env.STORAGE_DRIVER === 'local' && env.STORAGE_SIGNING_SECRET.length < 16) {
+    throw new Error('STORAGE_SIGNING_SECRET (16+ chars) is required with STORAGE_DRIVER=local');
+  }
+  if (
+    env.STORAGE_DRIVER === 's3' &&
+    (!env.S3_BUCKET || !env.S3_ACCESS_KEY_ID || !env.S3_SECRET_ACCESS_KEY)
+  ) {
+    throw new Error(
+      'S3_BUCKET, S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY are required with STORAGE_DRIVER=s3',
+    );
+  }
   if (env.NODE_ENV === 'production') {
+    if (env.STORAGE_DRIVER !== 's3') throw new Error('STORAGE_DRIVER must be s3 in production');
     if (env.OTP_DEV_MODE) throw new Error('OTP_DEV_MODE must never be true in production');
     if (!env.REDIS_URL) throw new Error('REDIS_URL is required in production');
     for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'OTP_HASH_SECRET'] as const) {

@@ -3,7 +3,13 @@ import { type RouteProp, useNavigation, useRoute } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Smartphone } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import type { CustomerStackParamList } from '../../../../app/navigation/types';
+import type {
+  CustomerStackParamList,
+  MechanicOnboardingParamList,
+} from '../../../../app/navigation/types';
+
+// Shared by the customer stack and the mechanic KYC stack; only the KYC branch uses this type.
+type KycNav = NativeStackNavigationProp<MechanicOnboardingParamList>;
 import { Button, Input, OtpInput, Screen, Text, useToast } from '../../../../components/ui';
 import { authErrorMessage, DEV_OTP } from '../../../auth/api';
 import { sendPhoneOtp, useMe, useVerifyPhone } from '../api';
@@ -55,6 +61,7 @@ export function AddPhoneScreen() {
         onSuccess: () => {
           toast.show('Mobile number verified', 'success');
           if (params?.reason === 'booking') navigation.replace('BookingService');
+          else if (params?.reason === 'kyc') (navigation as unknown as KycNav).replace('KycSkills');
           else navigation.goBack();
         },
         onError: (e) => {
@@ -77,7 +84,9 @@ export function AddPhoneScreen() {
         <Text color="secondary">
           {params?.reason === 'booking'
             ? 'We need a verified number before your first booking, for SMS updates and masked calls with your mechanic.'
-            : 'We use it for SMS updates and masked calls with mechanics.'}
+            : params?.reason === 'kyc'
+              ? 'We need a verified number before KYC. Customers reach you on it through masked calls.'
+              : 'We use it for SMS updates and masked calls with mechanics.'}
         </Text>
         <Input
           testID="add-phone-input"

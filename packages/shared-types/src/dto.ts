@@ -121,6 +121,8 @@ export interface Equipment {
 
 export interface MechanicProfile extends MechanicSummary {
   kycStatus: KycStatus;
+  /** Area of Surat the mechanic works from (KYC step 1). */
+  homeArea: string | null;
   isOnline: boolean;
   skills: Skill[];
   vehicleTypes: VehicleType[];

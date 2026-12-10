@@ -20,3 +20,7 @@ coverage/
 # generated Prisma client (pnpm --filter api prisma:generate)
 apps/api/src/generated/
 *.tsbuildinfo
+
+# local dev file storage (STORAGE_DRIVER=local)
+.storage/
+.storage-test/

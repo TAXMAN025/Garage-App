@@ -46,3 +46,12 @@ export interface AdminMe {
 export interface AdminLoginResult extends AuthTokens {
   admin: AdminMe;
 }
+
+/** A presigned upload: PUT the file body to `url` with `headers` before `expiresAt`. */
+export interface PresignedUpload {
+  key: string;
+  method: 'PUT';
+  url: string;
+  headers: Record<string, string>;
+  expiresAt: IsoDateTime;
+}

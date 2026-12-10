@@ -45,7 +45,7 @@ export type CustomerStackParamList = {
   Notifications: undefined;
   EditProfile: undefined;
   /** Add or change the verified phone; `reason: 'booking'` returns to booking afterwards. */
-  AddPhone: { reason?: 'booking' } | undefined;
+  AddPhone: { reason?: 'booking' | 'kyc' } | undefined;
   Settings: undefined;
   Help: undefined;
 };
@@ -58,6 +58,8 @@ export type MechanicOnboardingParamList = {
   KycDocuments: undefined;
   KycBank: undefined;
   KycUnderReview: undefined;
+  /** Verify a phone before KYC (email signups). */
+  AddPhone: { reason?: 'booking' | 'kyc' } | undefined;
 };
 
 export type MechanicTabParamList = {

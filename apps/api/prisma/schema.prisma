@@ -213,6 +213,7 @@ model MechanicProfile {
   kycReviewedById   String?                                @map("kyc_reviewed_by") @db.Uuid
   kycReviewedAt     DateTime?                              @map("kyc_reviewed_at") @db.Timestamptz(6)
   homeZoneId        String?                                @map("home_zone_id") @db.Uuid
+  homeArea          String?                                @map("home_area") /// free text from KYC, e.g. "Adajan"
   isOnline          Boolean                                @default(false) @map("is_online")
   currentLocation   Unsupported("geography(Point, 4326)")? @map("current_location") /// throttled copy of the Redis position
   locationUpdatedAt DateTime?                              @map("location_updated_at") @db.Timestamptz(6)

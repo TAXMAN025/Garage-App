@@ -8,6 +8,7 @@ import {
   KycSkillsScreen,
   KycVehicleTypesScreen,
 } from '../../features/mechanic/onboarding-kyc/screens/KycScreens';
+import { AddPhoneScreen } from '../../features/shared/profile/screens/AddPhoneScreen';
 import { KycUnderReviewScreen } from '../../features/mechanic/onboarding-kyc/screens/KycUnderReviewScreen';
 import { buildScreens } from './buildScreens';
 import { mechanicOnboardingScreens } from './registry';
@@ -23,6 +24,7 @@ const screens = buildScreens(mechanicOnboardingScreens, {
   KycDocuments: KycDocumentsScreen,
   KycBank: KycBankScreen,
   KycUnderReview: KycUnderReviewScreen,
+  AddPhone: AddPhoneScreen,
 });
 
 /**

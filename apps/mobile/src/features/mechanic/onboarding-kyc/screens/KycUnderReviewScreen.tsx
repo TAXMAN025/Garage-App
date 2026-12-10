@@ -2,6 +2,7 @@ import { space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Hourglass } from 'lucide-react-native';
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { MechanicOnboardingParamList } from '../../../../app/navigation/types';
 import {
@@ -24,9 +25,20 @@ export function KycUnderReviewScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<MechanicOnboardingParamList>>();
   const profile = useMechanicProfile();
   const signOut = useAuthStore((s) => s.signOut);
+  const session = useAuthStore((s) => s.session);
+  const signIn = useAuthStore((s) => s.signIn);
   const kyc = useAuthStore((s) => (s.session?.role === 'mechanic' ? s.session.kycStatus : null));
   const { colors } = useTheme();
   const rejected = kyc === 'rejected';
+
+  // The review happens in the admin panel: follow the server's status (approved swaps to the
+  // mechanic app, rejected shows what to fix).
+  const serverStatus = profile.data?.kycStatus;
+  useEffect(() => {
+    if (session?.role === 'mechanic' && serverStatus && serverStatus !== session.kycStatus) {
+      signIn({ ...session, kycStatus: serverStatus });
+    }
+  }, [serverStatus, session, signIn]);
 
   return (
     <Screen testID="screen-KycUnderReview">
@@ -68,6 +80,13 @@ export function KycUnderReviewScreen() {
           onPress={() => navigation.navigate('KycDocuments')}
         />
       ) : null}
+      <Button
+        testID="kyc-check-status"
+        label="Check status"
+        variant="secondary"
+        loading={profile.isFetching}
+        onPress={() => void profile.refetch()}
+      />
       <Button testID="logout-KycUnderReview" label="Log out" variant="ghost" onPress={signOut} />
     </Screen>
   );

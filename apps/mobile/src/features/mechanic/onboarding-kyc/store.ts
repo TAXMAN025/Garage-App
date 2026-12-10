@@ -7,12 +7,16 @@ export interface KycDocDraft {
   uri: string;
   /** Only the last 4 digits are ever kept (CLAUDE.md: KYC). */
   last4: string | null;
+  /** Storage key once the file is uploaded; null while uploading or after a failure. */
+  fileKey: string | null;
+  upload: 'uploading' | 'done' | 'error';
 }
 
 export interface KycDraft {
   name: string;
   homeArea: string;
   photoUri: string | null;
+  avatarKey: string | null;
   skillIds: string[];
   vehicleTypes: VehicleType[];
   equipmentIds: string[];
@@ -32,6 +36,7 @@ const empty: KycDraft = {
   name: '',
   homeArea: '',
   photoUri: null,
+  avatarKey: null,
   skillIds: [],
   vehicleTypes: [],
   equipmentIds: [],
@@ -50,7 +55,7 @@ export const docLabel: Record<DocType, string> = {
   other: 'Other document',
 };
 
-/** KYC answers across the 6 steps. Submitted in P1.2 to /v1/mechanic/kyc. */
+/** KYC answers across the 6 steps, submitted to POST /v1/mechanic/kyc. Files upload as they are picked. */
 export const useKycStore = create<KycState>((set) => ({
   ...empty,
   update: (patch) => set(patch),

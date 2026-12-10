@@ -22,6 +22,15 @@ export const testEnv = (overrides: Partial<Env> = {}): Env => ({
   JWT_REFRESH_SECRET: 'test-refresh-secret-0123456789',
   OTP_HASH_SECRET: 'test-otp-secret-0123456789',
   OTP_DEV_MODE: false,
+  PUBLIC_API_URL: 'http://localhost:3000',
+  STORAGE_DRIVER: 'local',
+  STORAGE_LOCAL_DIR: '.storage-test',
+  STORAGE_SIGNING_SECRET: 'test-storage-secret-0123456789',
+  S3_ENDPOINT: '',
+  S3_REGION: 'ap-south-1',
+  S3_BUCKET: '',
+  S3_ACCESS_KEY_ID: '',
+  S3_SECRET_ACCESS_KEY: '',
   ...overrides,
 });
 

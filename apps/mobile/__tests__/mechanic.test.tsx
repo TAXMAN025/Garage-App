@@ -7,6 +7,7 @@ import { useAuthStore } from '../src/features/auth/store';
 import { useAvailability } from '../src/features/mechanic/availability';
 import { useQuoteDraft } from '../src/features/mechanic/active-job/quoteDraft';
 import { useKycStore } from '../src/features/mechanic/onboarding-kyc/store';
+import { resetMockMe } from '../src/features/shared/profile/api';
 import { useJobSimulator, useMockSettings } from '../src/mocks';
 
 const press = async (testID: string) => fireEvent.press(await screen.findByTestId(testID));
@@ -22,6 +23,7 @@ beforeEach(() => {
   useAvailability.getState().setOnline(false);
   useJobSimulator.getState().setStatus(null);
   useMockSettings.getState().set({ failRequests: false, emptyLists: false, autoSimulate: false });
+  resetMockMe();
 });
 
 describe('mechanic KYC', () => {
@@ -65,6 +67,37 @@ describe('mechanic KYC', () => {
     await press('dev-menu-fab');
     await press('dev-approve-kyc');
     expect(await screen.findByTestId('screen-MechanicHome')).toBeTruthy();
+  });
+
+  it('asks an email-only mechanic to verify a phone before KYC', async () => {
+    resetMockMe({ role: 'mechanic', phone: null, phoneVerifiedAt: null });
+    useAuthStore.getState().signIn({ ...mockAccounts.mechanicPending, kycStatus: 'pending' });
+    await render(<App />);
+    await type('kyc-area', 'Vesu');
+    await press('screen-KycInfo-next');
+    expect(await screen.findByTestId('screen-AddPhone')).toBeTruthy();
+    await type('add-phone-input', '9876511111');
+    await press('add-phone-send');
+    await type('add-phone-otp', '123456');
+    expect(await screen.findByTestId('screen-KycSkills')).toBeTruthy();
+  });
+
+  it('after a rejection, replaces only the rejected document and resubmits', async () => {
+    useAuthStore.getState().signIn({ ...mockAccounts.mechanicPending, kycStatus: 'rejected' });
+    await render(<App />);
+    expect(await screen.findByText('Some documents need fixing')).toBeTruthy();
+    expect(
+      await screen.findByText('Photo is blurry. Please upload a clearer picture.'),
+    ).toBeTruthy();
+    await press('kyc-fix-documents');
+    expect(await screen.findByTestId('screen-KycDocuments')).toBeTruthy();
+    await fireEvent.changeText(screen.getAllByLabelText('Last 4 digits')[1]!, '7777');
+    await press('kyc-upload-driving_licence');
+    await act(async () => {}); // let the mock upload resolve
+    await press('screen-KycDocuments-next');
+    expect(await screen.findByTestId('screen-KycUnderReview')).toBeTruthy();
+    const session = useAuthStore.getState().session;
+    expect(session?.role === 'mechanic' && session.kycStatus).toBe('submitted');
   });
 });
 
