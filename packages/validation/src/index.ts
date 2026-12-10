@@ -527,3 +527,50 @@ export const diagnosisSchema = z
   })
   .strict();
 export type DiagnosisInput = z.infer<typeof diagnosisSchema>;
+
+// ── Revised quotes and escalation (P3.1) ─────────────────────────────────────
+
+const linePaise = z.number().int().min(0).max(10_000_000); // up to ₹1,00,000 per line
+
+export const quoteSendSchema = z
+  .object({
+    labour: linePaise,
+    parts: z
+      .array(
+        z
+          .object({
+            description: z.string().trim().min(2).max(80),
+            quantity: z.number().int().min(1).max(50),
+            unitPrice: linePaise.refine((v) => v > 0, 'Add a price'),
+          })
+          .strict(),
+      )
+      .max(20)
+      .default([]),
+    /** Surcharges from the booking's price snapshot that apply, each within its range. */
+    surcharges: z
+      .array(z.object({ id: z.uuid(), amount: linePaise }).strict())
+      .max(10)
+      .default([]),
+  })
+  .strict();
+export type QuoteSendInput = z.infer<typeof quoteSendSchema>;
+
+/** The quote id the customer is looking at: refused if a newer quote replaced it. */
+export const quoteApproveSchema = z.object({ quoteId: z.uuid().optional() }).strict().default({});
+export type QuoteApproveInput = z.infer<typeof quoteApproveSchema>;
+
+export const quoteRejectSchema = z
+  .object({ reason: z.string().trim().min(2).max(200), quoteId: z.uuid().optional() })
+  .strict();
+export type QuoteRejectInput = z.infer<typeof quoteRejectSchema>;
+
+export const escalateSchema = z
+  .object({
+    reason: z.string().trim().min(5).max(300),
+    /** Where the vehicle should be towed (per-km is charged on the distance to it). */
+    dropLocation: geoPointSchema,
+    dropAddress: z.string().trim().min(3).max(200),
+  })
+  .strict();
+export type EscalateInput = z.infer<typeof escalateSchema>;

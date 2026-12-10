@@ -24,6 +24,18 @@ export type JobRow = Prisma.JobGetPayload<{ include: typeof jobInclude }>;
 export const maskPhone = (phone: string | null) =>
   phone ? `${phone.slice(0, 5)}••••••${phone.slice(-2)}` : '';
 
+function priceBasis(raw: Prisma.JsonValue): Job['priceBasis'] {
+  const snap = raw as {
+    visitFee?: unknown;
+    surcharges?: { id: string; type: string; min: number; max: number }[];
+  } | null;
+  if (!snap || typeof snap.visitFee !== 'number') return null;
+  return {
+    visitFee: snap.visitFee,
+    surcharges: (snap.surcharges ?? []).map(({ id, type, min, max }) => ({ id, type, min, max })),
+  };
+}
+
 /** Fields only some viewers get (the start code is for the customer only). */
 export type JobExtras = Partial<
   Pick<Job, 'startOtp' | 'etaMinutes' | 'distanceM' | 'mechanicLocation'>
@@ -80,6 +92,7 @@ export function toJob(
     distanceM: extras.distanceM ?? null,
     mechanicLocation: extras.mechanicLocation ?? null,
     diagnosisNotes: j.diagnosisNotes,
+    priceBasis: priceBasis(j.priceSnapshot),
     isSos: j.isSos === true,
     parentJobId: j.parentJobId,
     createdAt: j.createdAt.toISOString(),

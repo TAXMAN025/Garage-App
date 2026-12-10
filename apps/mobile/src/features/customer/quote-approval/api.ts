@@ -10,10 +10,17 @@ export function useQuote(jobId: string) {
   return useQuery({
     queryKey: queryKeys.quote(jobId),
     queryFn: () =>
-      fromSource<Quote>({
+      fromSource<Quote | null>({
+        feature: 'jobs',
         mock: () => mockResponse({ ...revisedQuote, jobId }),
-        api: () => http.get(`/jobs/${jobId}/quotes/latest`),
+        api: async () => {
+          const q = await http.get<Quote | null>(`/customer/jobs/${jobId}/quotes/latest`);
+          return q && 'id' in q ? q : null;
+        },
       }),
+    // Never answer a stale quote: always fetch the latest when the sheet opens.
+    refetchOnMount: 'always',
+    staleTime: 0,
   });
 }
 
@@ -21,8 +28,18 @@ export function useQuote(jobId: string) {
 export function useRespondToQuote(jobId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (decision: 'approve' | 'reject') =>
+    mutationFn: ({
+      decision,
+      reason,
+      quoteId,
+    }: {
+      decision: 'approve' | 'reject';
+      reason?: string;
+      /** The quote on screen; the API refuses if a newer one replaced it. */
+      quoteId?: string;
+    }) =>
       fromSource<{ decision: 'approve' | 'reject' }>({
+        feature: 'jobs',
         mock: async () => {
           const res = await mockResponse({ decision });
           useJobSimulator
@@ -30,8 +47,22 @@ export function useRespondToQuote(jobId: string) {
             .setStatus(decision === 'approve' ? JobStatus.InProgress : JobStatus.InDiagnosis);
           return res;
         },
-        api: () => http.post(`/customer/jobs/${jobId}/quotes/latest/${decision}`),
+        api: async () => {
+          await http.post(
+            `/customer/jobs/${jobId}/quotes/latest/${decision}`,
+            decision === 'reject' ? { reason, quoteId } : { quoteId },
+          );
+          return { decision };
+        },
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: queryKeys.activeJob }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.activeJob });
+      void qc.invalidateQueries({ queryKey: queryKeys.quote(jobId) });
+    },
+    // e.g. quote_changed: show the newer quote instead.
+    onError: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.quote(jobId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.activeJob });
+    },
   });
 }

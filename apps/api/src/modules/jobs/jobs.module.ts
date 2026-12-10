@@ -9,6 +9,7 @@ import { JobsService } from './jobs.service.js';
 import { JobLiveService } from './job-live.service.js';
 import { MechanicJobsController } from './mechanic-jobs.controller.js';
 import { MechanicJobsService } from './mechanic-jobs.service.js';
+import { QuotesService } from './quotes.service.js';
 
 @Module({
   imports: [AuthModule, PricingModule],
@@ -20,6 +21,7 @@ import { MechanicJobsService } from './mechanic-jobs.service.js';
     JobsService,
     JobLiveService,
     MechanicJobsService,
+    QuotesService,
   ],
   exports: [JobsService, JobStateMachine, JobEventsService, JobLiveService],
 })

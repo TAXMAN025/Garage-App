@@ -36,6 +36,7 @@ export function JobRealtime() {
       if (e.jobId !== jobId) return;
       void qc.invalidateQueries({ queryKey: queryKeys.activeJob });
       void qc.invalidateQueries({ queryKey: queryKeys.job(jobId) });
+      void qc.invalidateQueries({ queryKey: queryKeys.quote(jobId) });
     };
     const onLocation = (p: JobMechanicLocationPayload) => {
       if (p.jobId !== jobId) return;

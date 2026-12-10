@@ -2,7 +2,7 @@ import { formatPaise, JobStatus } from '@garage/shared-types';
 import { radius, space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Banknote,
   Camera,
@@ -26,6 +26,7 @@ import { PulseRing } from '../../../../components/PulseRing';
 import {
   Button,
   Card,
+  Chip,
   Divider,
   IconButton,
   Input,
@@ -45,7 +46,8 @@ import { formatPlate } from '../../../customer/vehicles/labels';
 import { buildQuote, type PartLine, rupeesInputToPaise, useQuoteDraft } from '../quoteDraft';
 import { useAvailability } from '../../availability';
 import { MOCK_MECHANIC_POINT } from '../../dispatch/DispatchController';
-import { mechanicJobApi } from '../api';
+import { mechanicJobApi, mechanicQuoteApi } from '../api';
+import { EscalateSheet } from '../EscalateSheet';
 import { advanceJob, invalidateMechanicJob, useFollowMechanicJob } from '../useMechanicJob';
 
 type Nav = NativeStackNavigationProp<MechanicStackParamList>;
@@ -310,7 +312,31 @@ export function JobDiagnosisScreen() {
   const { notes, photos, update } = useQuoteDraft();
   const live = isLive('dispatch');
   const toast = useToast();
+  const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
+  const [towOpen, setTowOpen] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const latest = useQuery({
+    queryKey: [...queryKeys.quote(job?.id ?? ''), 'mechanic'],
+    queryFn: () => mechanicQuoteApi.latest(job?.id ?? ''),
+    enabled: live && !!job,
+  });
+  const rejected = latest.data?.status === 'rejected' ? latest.data : null;
+  const rejectReason = job?.events.filter((e) => e.from === 'quote_pending').at(-1)?.note;
+
+  const closeVisitFee = async () => {
+    if (!job) return;
+    setClosing(true);
+    try {
+      await mechanicQuoteApi.closeWithVisitFee(job.id);
+      toast.show('Job closed. The customer pays the visit fee only.', 'success');
+      await invalidateMechanicJob(qc);
+    } catch (e) {
+      toast.show(e instanceof ApiError ? e.message : 'Could not close the job.', 'warning');
+    } finally {
+      setClosing(false);
+    }
+  };
 
   /** Live: upload new photos, save notes + photos on the job, then build the quote. */
   const next = async () => {
@@ -355,6 +381,22 @@ export function JobDiagnosisScreen() {
       }
     >
       <JobHeader />
+      {rejected ? (
+        <Card variant="tint" testID="quote-rejected">
+          <Text variant="bodyStrong">The customer rejected quote v{rejected.version}</Text>
+          {rejectReason ? <Text color="secondary">“{rejectReason}”</Text> : null}
+          <Text color="secondary">
+            Revise the quote below, or close the job charging the visit fee only.
+          </Text>
+          <Button
+            testID="close-visit-fee"
+            label={`Close with visit fee only${job?.priceBasis ? ` · ${formatPaise(job.priceBasis.visitFee)}` : ''}`}
+            variant="secondary"
+            loading={closing}
+            onPress={() => void closeVisitFee()}
+          />
+        </Card>
+      ) : null}
       <Input
         testID="diagnosis-notes"
         label="What's wrong?"
@@ -369,6 +411,17 @@ export function JobDiagnosisScreen() {
       <Text variant="caption" color="secondary">
         The customer sees your notes and photos with the quote.
       </Text>
+      {live && job ? (
+        <>
+          <Button
+            testID="job-needs-tow"
+            label="Needs a tow"
+            variant="ghost"
+            onPress={() => setTowOpen(true)}
+          />
+          <EscalateSheet job={job} visible={towOpen} onClose={() => setTowOpen(false)} />
+        </>
+      ) : null}
     </Screen>
   );
 }
@@ -381,8 +434,14 @@ export function JobBuildQuoteScreen() {
   const toast = useToast();
   const [labourInput, setLabourInput] = useState(labour ? String(labour / 100) : '');
   const [part, setPart] = useState({ description: '', qty: '1', price: '' });
-  // Mock visit fee; the API takes it from the job's price snapshot.
-  const visitFee = 19900;
+  const live = isLive('dispatch');
+  const [sending, setSending] = useState(false);
+  // The booking's visit fee (the API uses the same one from the job's price snapshot).
+  const visitFee = job?.priceBasis?.visitFee ?? 19900;
+  const surchargeRules = live ? (job?.priceBasis?.surcharges ?? []) : [];
+  const [surchargeIds, setSurchargeIds] = useState<string[]>([]);
+  const chosenSurcharges = surchargeRules.filter((r) => surchargeIds.includes(r.id));
+  const surchargeTotal = chosenSurcharges.reduce((sum, r) => sum + r.min, 0);
 
   const addPart = () => {
     const unitPrice = rupeesInputToPaise(part.price);
@@ -405,6 +464,28 @@ export function JobBuildQuoteScreen() {
   const send = () => {
     if (!job) return;
     update({ labour: labourPaise });
+    if (live) {
+      setSending(true);
+      void mechanicQuoteApi
+        .send(job.id, {
+          labour: labourPaise,
+          parts: parts.map((p) => ({
+            description: p.description,
+            quantity: p.quantity,
+            unitPrice: p.unitPrice,
+          })),
+          surcharges: chosenSurcharges.map((r) => ({ id: r.id, amount: r.min })),
+        })
+        .then(async () => {
+          toast.show('Quote sent to customer', 'success');
+          await invalidateMechanicJob(qc);
+        })
+        .catch((e: unknown) =>
+          toast.show(e instanceof ApiError ? e.message : 'Could not send the quote.', 'warning'),
+        )
+        .finally(() => setSending(false));
+      return;
+    }
     // Mock: POST /v1/mechanic/jobs/:id/quotes → status quote_pending, previous quote superseded.
     qc.setQueryData(queryKeys.quote(job.id), quote);
     advanceJob(JobStatus.QuotePending);
@@ -417,8 +498,9 @@ export function JobBuildQuoteScreen() {
       footer={
         <Button
           testID="quote-send"
-          label={`Send quote · ${formatPaise(quote.total)}`}
+          label={`Send quote · ${formatPaise(quote.total + surchargeTotal)}`}
           onPress={send}
+          loading={sending}
           disabled={!job}
         />
       }
@@ -449,16 +531,42 @@ export function JobBuildQuoteScreen() {
             />
           </View>
         ))}
+        {chosenSurcharges.map((r) => (
+          <MoneyRow
+            key={r.id}
+            label={`${r.type[0]?.toUpperCase()}${r.type.slice(1)} surcharge`}
+            amount={r.min}
+          />
+        ))}
         <Divider />
         <View style={styles.row}>
           <Text variant="bodyStrong" style={styles.flex}>
             Total
           </Text>
           <Text variant="display" tabular testID="quote-builder-total">
-            {formatPaise(quote.total)}
+            {formatPaise(quote.total + surchargeTotal)}
           </Text>
         </View>
       </Card>
+      {surchargeRules.length ? (
+        <>
+          <Text variant="h3">Surcharges shown at booking</Text>
+          <View style={styles.row}>
+            {surchargeRules.map((r) => (
+              <Chip
+                key={r.id}
+                label={`${r.type} · ${formatPaise(r.min)}`}
+                selected={surchargeIds.includes(r.id)}
+                onPress={() =>
+                  setSurchargeIds((ids) =>
+                    ids.includes(r.id) ? ids.filter((x) => x !== r.id) : [...ids, r.id],
+                  )
+                }
+              />
+            ))}
+          </View>
+        </>
+      ) : null}
       <Text variant="h3">Add a part</Text>
       <Input
         testID="part-name"
@@ -517,7 +625,7 @@ export function JobAwaitingApprovalScreen() {
         Don't start extra work until they approve. If they reject, you can revise the quote or close
         with the visit fee.
       </Text>
-      {__DEV__ && !autoSimulate ? (
+      {__DEV__ && !autoSimulate && !isLive('dispatch') ? (
         <Button
           label="(dev) Customer approves"
           variant="ghost"
@@ -532,6 +640,7 @@ export function JobAwaitingApprovalScreen() {
 export function JobInProgressScreen() {
   const [photos, setPhotos] = useState<{ uri: string }[]>([]);
   const { data: job } = useFollowMechanicJob();
+  const [towOpen, setTowOpen] = useState(false);
   return (
     <Screen
       testID="screen-JobInProgress"
@@ -552,6 +661,17 @@ export function JobInProgressScreen() {
       </Card>
       <Text variant="bodyStrong">Completion photos (optional)</Text>
       <PhotoStrip photos={photos} onChange={setPhotos} />
+      {isLive('dispatch') && job ? (
+        <>
+          <Button
+            testID="job-needs-tow"
+            label="Needs a tow"
+            variant="ghost"
+            onPress={() => setTowOpen(true)}
+          />
+          <EscalateSheet job={job} visible={towOpen} onClose={() => setTowOpen(false)} />
+        </>
+      ) : null}
     </Screen>
   );
 }

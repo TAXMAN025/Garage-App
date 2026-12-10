@@ -1,5 +1,5 @@
-import type { Job, PresignedUpload } from '@garage/shared-types';
-import type { DiagnosisInput } from '@garage/validation';
+import type { Job, PresignedUpload, Quote } from '@garage/shared-types';
+import type { DiagnosisInput, EscalateInput, QuoteSendInput } from '@garage/validation';
 import { http } from '../../../services/http';
 
 /** Real API calls for the mechanic's job flow (LIVE_FEATURES "dispatch"). */
@@ -24,3 +24,16 @@ export const mechanicJobApi = {
 /** The API's error code (e.g. too_far, wrong_code), if any. */
 export const apiErrorCode = (e: unknown): string | undefined =>
   (e as { body?: { code?: string } } | null)?.body?.code;
+
+export const mechanicQuoteApi = {
+  send: (jobId: string, input: QuoteSendInput) =>
+    http.post<Quote>(`/mechanic/jobs/${jobId}/quotes`, input),
+  latest: async (jobId: string) => {
+    const q = await http.get<Quote | null>(`/mechanic/jobs/${jobId}/quotes/latest`);
+    return q && 'id' in q ? q : null;
+  },
+  closeWithVisitFee: (jobId: string) =>
+    http.post<void>(`/mechanic/jobs/${jobId}/close-visit-fee`, {}),
+  escalate: (jobId: string, input: EscalateInput) =>
+    http.post<{ childJobId: string }>(`/mechanic/jobs/${jobId}/escalate`, input),
+};

@@ -187,6 +187,11 @@ export interface Job {
   mechanicLocation?: { lat: number; lng: number; at: IsoDateTime } | null;
   /** Mechanic's findings after the start code. */
   diagnosisNotes?: string | null;
+  /** From the booking's price snapshot: the quote's visit fee and the surcharges it may add. */
+  priceBasis?: {
+    visitFee: Paise;
+    surcharges: { id: string; type: string; min: Paise; max: Paise }[];
+  } | null;
   isSos: boolean;
   parentJobId: string | null;
   createdAt: IsoDateTime;

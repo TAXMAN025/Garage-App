@@ -171,10 +171,12 @@ const previews: Record<DataKey, (p: { jobId?: string }) => React.JSX.Element> = 
   quote: preview(
     (jobId?: string) => useQuote(jobId ?? 'job-quote_pending'),
     (d) => ({
-      lines: [
-        ...d.items.map((i) => `${i.description} · ${formatPaise(i.amount)}`),
-        `Total ${formatPaise(d.total)} (v${d.version})`,
-      ],
+      lines: d
+        ? [
+            ...d.items.map((i) => `${i.description} · ${formatPaise(i.amount)}`),
+            `Total ${formatPaise(d.total)} (v${d.version})`,
+          ]
+        : ['No quote yet'],
     }),
   ),
   invoice: preview(
