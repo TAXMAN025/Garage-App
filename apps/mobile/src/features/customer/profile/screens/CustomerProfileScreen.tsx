@@ -5,14 +5,16 @@ import { Car, LifeBuoy, MapPin, Settings, UserRound } from 'lucide-react-native'
 import { StyleSheet, View } from 'react-native';
 import type { CustomerStackParamList } from '../../../../app/navigation/types';
 import { Avatar, Button, ListRow, Screen, Text } from '../../../../components/ui';
-import { customerUser } from '../../../../mocks';
 import { useAuthStore } from '../../../auth/store';
+import { useMe } from '../../../shared/profile/api';
 
 export function CustomerProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<CustomerStackParamList>>();
   const session = useAuthStore((s) => s.session);
   const signOut = useAuthStore((s) => s.signOut);
+  const me = useMe();
   const name = session?.name ?? 'Customer';
+  const contact = me.data?.phone?.replace(/^\+91/, '+91 ') ?? me.data?.email ?? '';
 
   return (
     <Screen testID="screen-CustomerProfile" safeTop>
@@ -20,7 +22,7 @@ export function CustomerProfileScreen() {
         <Avatar name={name} size={72} />
         <View style={styles.flex}>
           <Text variant="h1">{name}</Text>
-          <Text color="secondary">{customerUser.phone?.replace(/^\+91/, '+91 ')}</Text>
+          <Text color="secondary">{contact}</Text>
         </View>
       </View>
       <ListRow

@@ -29,7 +29,11 @@ export function BookingsScreen() {
             testID="booking-live"
             icon={serviceIcons[live.service.code]}
             title={live.service.name}
-            subtitle={`${live.code} · ${formatPaiseRange(live.estimateMin, live.estimateMax)}`}
+            subtitle={`${live.code} · ${
+              live.finalAmount
+                ? formatPaise(live.finalAmount)
+                : formatPaiseRange(live.estimateMin, live.estimateMax)
+            }`}
             right={<StatusPill status={live.status} />}
             onPress={() =>
               navigation.navigate(routesForStatus[live.status][0] ?? 'Tracking', { jobId: live.id })
@@ -52,26 +56,28 @@ export function BookingsScreen() {
         }}
       >
         {(jobs) =>
-          jobs.map((j) => (
-            <ListRow
-              key={j.id}
-              testID={`history-${j.id}`}
-              icon={serviceIcons[j.service.code]}
-              title={j.service.name}
-              subtitle={`${formatDate(j.createdAt)} · ${j.vehicle.brand} ${j.vehicle.model}`}
-              right={
-                <View style={styles.right}>
-                  {j.finalAmount ? (
-                    <Text variant="bodyStrong" tabular>
-                      {formatPaise(j.finalAmount)}
-                    </Text>
-                  ) : null}
-                  <StatusPill status={j.status} />
-                </View>
-              }
-              onPress={() => navigation.navigate('JobDetail', { jobId: j.id })}
-            />
-          ))
+          jobs
+            .filter((j) => !isLiveStatus(j.status))
+            .map((j) => (
+              <ListRow
+                key={j.id}
+                testID={`history-${j.id}`}
+                icon={serviceIcons[j.service.code]}
+                title={j.service.name}
+                subtitle={`${formatDate(j.createdAt)} · ${j.vehicle.brand} ${j.vehicle.model}`}
+                right={
+                  <View style={styles.right}>
+                    {j.finalAmount ? (
+                      <Text variant="bodyStrong" tabular>
+                        {formatPaise(j.finalAmount)}
+                      </Text>
+                    ) : null}
+                    <StatusPill status={j.status} />
+                  </View>
+                }
+                onPress={() => navigation.navigate('JobDetail', { jobId: j.id })}
+              />
+            ))
         }
       </QueryState>
     </Screen>

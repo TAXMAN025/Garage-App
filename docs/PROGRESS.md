@@ -68,8 +68,11 @@ One entry per prompt from docs/PHASE_PROMPTS.md. Newest last.
 - **No map tiles or road route yet** (P2.5): without `GOOGLE_MAPS_API_KEY` the maps are blank, so the moving marker wasn't seen; the line to the customer is straight (no Directions API). ETA is straight line × 1.3 at 20 km/h.
 - **Call and chat buttons are placeholders** (masked numbers need a telephony provider; chat comes later). SOS shows call 112 / support only.
 - **Start-code tries are counted per API process** (in memory); move them to Redis before running several API instances.
-- **Not re-run on the phone after the last fix**: accepting an offer now opens Navigate directly (before the fix it went back to Home with the real job card).
-- **Mechanic quote builder, rejection card and tow sheet weren't driven on the phone** (P3.1): the API paths are covered by e2e tests and the customer side was checked on the phone; the mechanic screens were only checked by typecheck and the mock-mode tests.
 - **Surcharges in a quote use the low end of the range shown at booking** (chips in the builder); a free amount within the range would need an input per surcharge.
 - **Escalation picks the workshop by dragging a pin** on a map that's blank without a Maps key; a garage list or place search would be better.
 - **Visit-fee-only close cancels the job with `final_amount` = visit fee**; collecting it comes with payments (P3.2).
+- **Full app check (10 Dec, after P3.1):** both roles were run on the phone against the real API. Customer: book → match → live tracking → arrived → start code → quote approved → in progress. Mechanic: online → offer popup → accept opens Navigate → arrive → start code → diagnosis → quote builder → rejection card → revised quote → approved. Fixed on the way: customer Profile showed the mock phone number, and the live job was listed under both "Current" and "Past" in Bookings (Current now shows the approved amount).
+- **A customer can cancel a job that is already in progress** (after approving the quote, with no charge). Decide in P3.2 whether that should be blocked or charge the approved amount.
+- **If the server takes a mechanic offline, the phone isn't told**: the app keeps showing "online" and its location service runs until it is reopened.
+- **Mechanic "Today" stats and "Mark work complete" are still mock** (earnings come in P3.3, completion in P3.2). Customer Offers tab is mock until coupons (P5.3).
+- **Placeholder hints are tyre-specific** on every job (diagnosis "Tube torn…", part "Tube 90/100-10").
