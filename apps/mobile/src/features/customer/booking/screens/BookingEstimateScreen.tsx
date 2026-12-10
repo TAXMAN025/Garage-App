@@ -45,9 +45,19 @@ function EstimateCard({
             <Text style={styles.flex}>Labour</Text>
             <Text tabular>{formatPaiseRange(e.labourMin, e.labourMax)}</Text>
           </View>
-          {e.surcharges.map((s) => (
-            <MoneyRow key={s.type} label={s.label} amount={s.amount} />
-          ))}
+          {e.perKmTotal > 0 ? (
+            <MoneyRow label={`Towing · ${e.distanceKm} km`} amount={e.perKmTotal} />
+          ) : null}
+          {e.surcharges.map((s) =>
+            s.min === s.max ? (
+              <MoneyRow key={s.type} label={s.label} amount={s.min} />
+            ) : (
+              <View key={s.type} style={styles.row}>
+                <Text style={styles.flex}>{s.label}</Text>
+                <Text tabular>{formatPaiseRange(s.min, s.max)}</Text>
+              </View>
+            ),
+          )}
         </Card>
       )}
     </QueryState>

@@ -1,6 +1,7 @@
 import { JobStatus } from '@garage/shared-types';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import App from '../src/app/App';
+import { press } from './helpers/press';
 import { directoryFor } from '../src/app/navigation/directory';
 import { navigationRef } from '../src/app/navigation/navigationRef';
 import { mockAccounts, type MockAccountKey } from '../src/features/auth/mockAccounts';
@@ -14,9 +15,6 @@ beforeEach(() => {
   useJobSimulator.getState().setStatus(JobStatus.Accepted);
   useMockSettings.getState().set({ failRequests: false, emptyLists: false });
 });
-
-const press = async (testID: string, timeout = 1000) =>
-  fireEvent.press(await screen.findByTestId(testID, {}, { timeout }));
 
 async function openDevMenuAndPress(testID: string) {
   await press('dev-menu-fab');

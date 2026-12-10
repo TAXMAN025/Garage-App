@@ -1,13 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import App from '../src/app/App';
+import { press } from './helpers/press';
 import { navigationRef } from '../src/app/navigation/navigationRef';
 import { mockAccounts } from '../src/features/auth/mockAccounts';
 import { useAuthStore } from '../src/features/auth/store';
 import { resetMockMe } from '../src/features/shared/profile/api';
 import { useJobSimulator, vehicles } from '../src/mocks';
 
-const press = async (testID: string, timeout = 1000) =>
-  fireEvent.press(await screen.findByTestId(testID, {}, { timeout }));
 const go = (name: string, params?: object) =>
   act(async () => {
     (navigationRef.navigate as (to: string, p?: object) => void)('Customer', {

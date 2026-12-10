@@ -10,25 +10,27 @@ import { StepHeader } from '../../../../components/StepHeader';
 import { Button, Chip, Input, Screen, Text } from '../../../../components/ui';
 import { useAddresses } from '../../addresses/api';
 import { SURAT_CENTRE } from '../../addresses/screens/AddAddressScreen';
+import { MOCK_CURRENT } from '../../location';
 import { useBookingStore } from '../store';
 import { useBookingSelection } from '../useBookingParams';
-
-/** Mock "current location" (Adajan). Real GPS via react-native-permissions comes with tracking. */
-const MOCK_CURRENT = {
-  address: 'Near Star Bazaar, Adajan, Surat 395009',
-  point: { lat: 21.1985, lng: 72.7908 },
-};
 
 export function BookingLocationScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<CustomerStackParamList>>();
   const addresses = useAddresses();
-  const { location, dropAddress, serviceId, vehicleId, update } = useBookingStore();
+  const { location, dropAddress, dropPoint, serviceId, vehicleId, update } = useBookingStore();
   const { service } = useBookingSelection();
   const needsDrop = !!service?.needsDropLocation;
 
   useEffect(() => {
     if (!location) update({ location: { ...MOCK_CURRENT, savedAddressId: null } });
   }, [location, update]);
+
+  // Towing: start the drop pin a little north-east of the pickup until the customer drags it.
+  useEffect(() => {
+    if (needsDrop && !dropPoint && location) {
+      update({ dropPoint: { lat: location.point.lat + 0.02, lng: location.point.lng + 0.02 } });
+    }
+  }, [needsDrop, dropPoint, location, update]);
 
   const point = location?.point ?? SURAT_CENTRE;
   const valid =
@@ -91,14 +93,23 @@ export function BookingLocationScreen() {
         multiline
       />
       {needsDrop ? (
-        <Input
-          testID="booking-drop"
-          label="Tow to"
-          placeholder="Garage name or address"
-          value={dropAddress}
-          onChangeText={(t) => update({ dropAddress: t })}
-          hint="Towing is charged per km from your location to here."
-        />
+        <>
+          <Input
+            testID="booking-drop"
+            label="Tow to"
+            placeholder="Garage name or address"
+            value={dropAddress}
+            onChangeText={(t) => update({ dropAddress: t })}
+            hint="Towing is charged per km from your location to here. Drag the pin to the drop spot."
+          />
+          {dropPoint ? (
+            <JobMap
+              pickup={dropPoint}
+              onPickupChange={(p) => update({ dropPoint: p })}
+              height={180}
+            />
+          ) : null}
+        </>
       ) : null}
       <Text variant="caption" color="secondary">
         Drag the pin if it's not exactly where you are. The mechanic sees this spot.

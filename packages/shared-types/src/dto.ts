@@ -70,13 +70,30 @@ export interface Service {
 }
 
 export interface Estimate {
+  /** Same as priceSnapshotId. */
   id: string;
+  /**
+   * Signed snapshot of exactly these numbers (valid for 30 minutes). Booking sends it back so the
+   * job keeps the price the customer saw, even if prices change meanwhile.
+   */
+  priceSnapshotId: string;
+  expiresAt: IsoDateTime;
   serviceId: string;
+  zoneId: string;
   vehicleType: VehicleType;
   visitFee: Paise;
   labourMin: Paise;
   labourMax: Paise;
-  surcharges: { type: 'night' | 'highway' | 'peak' | 'holiday'; label: string; amount: Paise }[];
+  /** Towing only: billable km (road estimate) and its charge. */
+  distanceKm: number | null;
+  perKmTotal: Paise;
+  /** Flat surcharges have min = max; percent ones apply to each end of the range. */
+  surcharges: {
+    type: 'night' | 'highway' | 'peak' | 'holiday';
+    label: string;
+    min: Paise;
+    max: Paise;
+  }[];
   totalMin: Paise;
   totalMax: Paise;
 }

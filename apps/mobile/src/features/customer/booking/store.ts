@@ -11,6 +11,7 @@ export interface BookingDraft {
   location: { address: string; point: GeoPoint; savedAddressId: string | null } | null;
   /** Towing only: where to take the vehicle. */
   dropAddress: string;
+  dropPoint: GeoPoint | null;
   paymentPreference: PaymentMethod;
   couponCode: string | null;
 }
@@ -30,6 +31,7 @@ const empty: BookingDraft = {
   voiceNoteSeconds: null,
   location: null,
   dropAddress: '',
+  dropPoint: null,
   paymentPreference: 'online',
   couponCode: null,
 };

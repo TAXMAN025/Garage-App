@@ -1,7 +1,7 @@
 import { env } from '../config/env';
 
 /** Backend features that can be switched to the real API one at a time (LIVE_FEATURES). */
-export type LiveFeature = 'profile' | 'vehicles' | 'addresses' | 'kyc';
+export type LiveFeature = 'profile' | 'vehicles' | 'addresses' | 'kyc' | 'catalogue';
 
 /**
  * Every feature hook fetches through this: mocks when USE_MOCKS=true, the API otherwise.

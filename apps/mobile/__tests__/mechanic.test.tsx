@@ -1,6 +1,7 @@
 import { JobStatus } from '@garage/shared-types';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import App from '../src/app/App';
+import { press } from './helpers/press';
 import { navigationRef } from '../src/app/navigation/navigationRef';
 import { mockAccounts } from '../src/features/auth/mockAccounts';
 import { useAuthStore } from '../src/features/auth/store';
@@ -10,7 +11,6 @@ import { useKycStore } from '../src/features/mechanic/onboarding-kyc/store';
 import { resetMockMe } from '../src/features/shared/profile/api';
 import { useJobSimulator, useMockSettings } from '../src/mocks';
 
-const press = async (testID: string) => fireEvent.press(await screen.findByTestId(testID));
 const type = async (testID: string, text: string) =>
   fireEvent.changeText(await screen.findByTestId(testID), text);
 const go = (to: string, params?: object) =>
@@ -116,6 +116,8 @@ describe('mechanic job', () => {
     await press('offer-accept');
 
     expect(await screen.findByTestId('screen-JobNavigate')).toBeTruthy();
+    // The button stays disabled until the job has loaded; a tap before that is ignored.
+    await waitFor(() => expect(screen.getByTestId('job-arrived')).toBeEnabled());
     await press('job-arrived');
     expect(await screen.findByTestId('screen-JobArrived')).toBeTruthy();
 

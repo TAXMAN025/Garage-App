@@ -396,3 +396,24 @@ export const zoneUpdateSchema = z
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 export type ZoneUpdateInput = z.infer<typeof zoneUpdateSchema>;
+
+// ── Catalogue and estimates (P1.4) ───────────────────────────────────────────
+
+export const servicesQuerySchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  vehicleType: vehicleTypeSchema.optional(),
+});
+export type ServicesQuery = z.infer<typeof servicesQuerySchema>;
+
+export const estimateRequestSchema = z
+  .object({
+    serviceId: z.uuid(),
+    vehicleType: vehicleTypeSchema,
+    location: geoPointSchema,
+    /** Towing destination; per-km is charged on the distance to it. */
+    dropLocation: geoPointSchema.optional(),
+    onHighway: z.boolean().default(false),
+  })
+  .strict();
+export type EstimateRequest = z.infer<typeof estimateRequestSchema>;

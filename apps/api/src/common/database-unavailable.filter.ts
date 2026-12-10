@@ -1,4 +1,10 @@
-import { type ArgumentsHost, Catch, type ExceptionFilter, HttpStatus, Logger } from '@nestjs/common';
+import {
+  type ArgumentsHost,
+  Catch,
+  type ExceptionFilter,
+  HttpStatus,
+  Logger,
+} from '@nestjs/common';
 import { BaseExceptionFilter } from '@nestjs/core';
 import type { Response } from 'express';
 import { Prisma } from '../generated/prisma/client.js';
@@ -21,12 +27,13 @@ export class DatabaseUnavailableFilter extends BaseExceptionFilter implements Ex
 
   override catch(exception: unknown, host: ArgumentsHost): void {
     if (host.getType() === 'http' && isUnreachable(exception)) {
-      this.logger.error(`Database unreachable: ${(exception as Error).message.split('\n').filter(Boolean).pop() ?? ''}`);
-      host
-        .switchToHttp()
-        .getResponse<Response>()
-        .status(HttpStatus.SERVICE_UNAVAILABLE)
-        .json({ statusCode: 503, message: 'Garage is temporarily unavailable. Please try again in a moment.' });
+      this.logger.error(
+        `Database unreachable: ${(exception as Error).message.split('\n').filter(Boolean).pop() ?? ''}`,
+      );
+      host.switchToHttp().getResponse<Response>().status(HttpStatus.SERVICE_UNAVAILABLE).json({
+        statusCode: 503,
+        message: 'Garage is temporarily unavailable. Please try again in a moment.',
+      });
       return;
     }
     super.catch(exception, host);
