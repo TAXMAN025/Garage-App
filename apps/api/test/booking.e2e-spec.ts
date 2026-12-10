@@ -17,6 +17,47 @@ const ADAJAN = { lat: 21.1959, lng: 72.7933 };
 const VARACHHA = { lat: 21.2049, lng: 72.8411 };
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0xff, 0xd9]);
 
+/**
+ * Bookings now start matching straight away; with nobody online a job goes to no_mechanic at once.
+ * These tests are about booking and cancelling, so keep one eligible mechanic near Adajan.
+ */
+const HOLDER_PHONE = '+916000000999';
+async function addHolderMechanic(prisma: PrismaService) {
+  const { setMechanicLocation } = await import('../src/database/geo.js');
+  await removeHolderMechanic(prisma);
+  const skill = await prisma.skill.findUniqueOrThrow({ where: { code: 'tyre_repair' } });
+  const u = await prisma.user.create({
+    data: {
+      role: 'mechanic',
+      phone: HOLDER_PHONE,
+      phoneVerifiedAt: new Date(),
+      mechanicProfile: { create: { kycStatus: 'approved', isOnline: true } },
+    },
+  });
+  await prisma.mechanicSkill.create({ data: { mechanicId: u.id, skillId: skill.id } });
+  await prisma.mechanicVehicleType.createMany({
+    data: [
+      { mechanicId: u.id, vehicleType: 'two_w' },
+      { mechanicId: u.id, vehicleType: 'four_w' },
+    ],
+  });
+  const towSkill = await prisma.skill.findUniqueOrThrow({ where: { code: 'towing' } });
+  const truck = await prisma.equipment.findUniqueOrThrow({ where: { code: 'tow_truck' } });
+  await prisma.mechanicSkill.create({ data: { mechanicId: u.id, skillId: towSkill.id } });
+  await prisma.mechanicEquipment.create({ data: { mechanicId: u.id, equipmentId: truck.id } });
+  await setMechanicLocation(prisma, u.id, { lat: 21.1969, lng: 72.7933 });
+}
+async function removeHolderMechanic(prisma: PrismaService) {
+  const u = await prisma.user.findUnique({ where: { phone: HOLDER_PHONE } });
+  if (!u) return;
+  await prisma.jobOffer.deleteMany({ where: { mechanicId: u.id } });
+  await prisma.mechanicSkill.deleteMany({ where: { mechanicId: u.id } });
+  await prisma.mechanicVehicleType.deleteMany({ where: { mechanicId: u.id } });
+  await prisma.mechanicEquipment.deleteMany({ where: { mechanicId: u.id } });
+  await prisma.mechanicProfile.delete({ where: { userId: u.id } });
+  await prisma.user.delete({ where: { id: u.id } });
+}
+
 describe.skipIf(!process.env.DATABASE_URL)('booking (e2e)', () => {
   let app: INestApplication;
   let prisma: PrismaService;
@@ -33,6 +74,7 @@ describe.skipIf(!process.env.DATABASE_URL)('booking (e2e)', () => {
       select: { id: true },
     });
     const jobIds = jobs.map((j) => j.id);
+    await prisma.jobOffer.deleteMany({ where: { jobId: { in: jobIds } } });
     await prisma.jobMedia.deleteMany({ where: { jobId: { in: jobIds } } });
     await prisma.jobStatusEvent.deleteMany({ where: { jobId: { in: jobIds } } });
     await prisma.job.deleteMany({ where: { id: { in: jobIds } } });
@@ -79,10 +121,12 @@ describe.skipIf(!process.env.DATABASE_URL)('booking (e2e)', () => {
     prisma = app.get(PrismaService);
     tokens = app.get(TokensService);
     await cleanup();
+    await addHolderMechanic(prisma);
   });
 
   afterAll(async () => {
     await cleanup();
+    await removeHolderMechanic(prisma);
     await app.close();
     await rm('.storage-test', { recursive: true, force: true });
   });
@@ -346,6 +390,7 @@ describe.skipIf(!process.env.DATABASE_URL)('cancel through the state machine (e2
       where: { customerId: { in: ids } },
       select: { id: true },
     });
+    await prisma.jobOffer.deleteMany({ where: { jobId: { in: jobs.map((j) => j.id) } } });
     await prisma.jobStatusEvent.deleteMany({ where: { jobId: { in: jobs.map((j) => j.id) } } });
     await prisma.job.deleteMany({ where: { id: { in: jobs.map((j) => j.id) } } });
     await prisma.vehicle.deleteMany({ where: { customerId: { in: ids } } });
@@ -362,10 +407,12 @@ describe.skipIf(!process.env.DATABASE_URL)('cancel through the state machine (e2
     prisma = app.get(PrismaService);
     tokens = app.get(TokensService);
     await cleanup();
+    await addHolderMechanic(prisma);
   });
 
   afterAll(async () => {
     await cleanup();
+    await removeHolderMechanic(prisma);
     await app.close();
   });
 

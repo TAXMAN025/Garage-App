@@ -35,4 +35,19 @@ describe('JobEventsService', () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(got).toEqual(['ok']);
   });
+
+  it('tells created listeners about new bookings, and survives a failing one', async () => {
+    const bus = new JobEventsService();
+    const got: string[] = [];
+    bus.onCreated(async () => {
+      throw new Error('boom');
+    });
+    const off = bus.onCreated((id) => void got.push(id));
+    bus.publishCreated('job-1');
+    await new Promise((r) => setTimeout(r, 0));
+    off();
+    bus.publishCreated('job-2');
+    await new Promise((r) => setTimeout(r, 0));
+    expect(got).toEqual(['job-1']);
+  });
 });

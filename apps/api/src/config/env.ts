@@ -16,6 +16,8 @@ const schema = z.object({
   OTP_HASH_SECRET: z.string().min(16),
   /** Accepts OTP 123456 and sends nothing. NEVER true in production (refused at startup). */
   OTP_DEV_MODE: bool,
+  /** How long mechanics have to accept an offer before the search widens. */
+  OFFER_TTL_SECONDS: z.coerce.number().int().min(1).max(300).default(45),
   /** Base URL the apps reach the API at; used in local-storage signed URLs. */
   PUBLIC_API_URL: z.string().default(''),
   /** 'local' = files on disk behind HMAC-signed URLs (dev only); 's3' = S3-compatible private bucket. */

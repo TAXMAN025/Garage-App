@@ -10,5 +10,8 @@ export default defineConfig({
     setupFiles: ['dotenv/config'],
     // Suites share one database; run files one at a time.
     fileParallelism: false,
+    // Flows against a remote database (and offer windows) take longer than unit tests.
+    testTimeout: 30_000,
+    hookTimeout: 30_000,
   },
 });

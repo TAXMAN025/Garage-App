@@ -342,3 +342,70 @@ export const jobPoints = async (
     ]),
   );
 };
+
+// ---------------------------------------------------------------------------------------------------
+// Mechanic location and matching
+// ---------------------------------------------------------------------------------------------------
+
+/** Throttled Postgres copy of an online mechanic's position (P2.4 streams it; Redis holds the live one). */
+export const setMechanicLocation = async (
+  db: RawSqlClient,
+  mechanicId: string,
+  p: LngLat,
+  at = new Date(),
+): Promise<void> => {
+  await db.$executeRaw`
+    UPDATE mechanic_profiles
+       SET current_location = ${pointSql(p)}, location_updated_at = ${at}, updated_at = now()
+     WHERE user_id = ${mechanicId}::uuid`;
+};
+
+export interface EligibleQuery {
+  jobId: string;
+  point: LngLat;
+  radiusM: number;
+  serviceId: string;
+  vehicleType: 'two_w' | 'four_w' | 'commercial';
+  needsEquipmentId: string | null;
+  limit: number;
+  /** Positions older than this are treated as offline. */
+  freshSeconds?: number;
+}
+
+/**
+ * Eligible mechanics nearest first (docs/ARCHITECTURE.md "Matching query"): online, KYC approved,
+ * not on a job, account active, position fresh, within the radius, handles the vehicle type, has
+ * every skill the service needs and its equipment, and not already offered this job.
+ * Served by the partial GiST index mech_match_gix.
+ */
+/** Prisma enum keys → the Postgres vehicle_type values ('2W', '4W', 'commercial'). */
+const VEHICLE_TYPE_DB = { two_w: '2W', four_w: '4W', commercial: 'commercial' } as const;
+
+export const findEligibleMechanics = async (
+  db: RawSqlClient,
+  q: EligibleQuery,
+): Promise<{ mechanicId: string; distanceM: number }[]> => {
+  const at = pointSql(q.point);
+  const vehicleType = VEHICLE_TYPE_DB[q.vehicleType];
+  const fresh = q.freshSeconds ?? 120;
+  const rows = await db.$queryRaw<{ user_id: string; distance_m: number }[]>`
+    SELECT m.user_id, round(ST_Distance(m.current_location, ${at}))::int AS distance_m
+      FROM mechanic_profiles m
+      JOIN users u ON u.id = m.user_id
+     WHERE m.is_online AND m.kyc_status = 'approved' AND m.active_job_id IS NULL
+       AND u.status = 'active' AND u.deleted_at IS NULL
+       AND m.location_updated_at > now() - make_interval(secs => ${fresh})
+       AND ST_DWithin(m.current_location, ${at}, ${q.radiusM})
+       AND EXISTS (SELECT 1 FROM mechanic_vehicle_types v
+                    WHERE v.mechanic_id = m.user_id AND v.vehicle_type = ${vehicleType}::vehicle_type)
+       AND NOT EXISTS (SELECT 1 FROM service_required_skills s
+                        WHERE s.service_id = ${q.serviceId}::uuid
+                          AND s.skill_id NOT IN (SELECT skill_id FROM mechanic_skills ms WHERE ms.mechanic_id = m.user_id))
+       AND (${q.needsEquipmentId}::uuid IS NULL OR EXISTS (
+              SELECT 1 FROM mechanic_equipment e
+               WHERE e.mechanic_id = m.user_id AND e.equipment_id = ${q.needsEquipmentId}::uuid))
+       AND NOT EXISTS (SELECT 1 FROM job_offers o WHERE o.job_id = ${q.jobId}::uuid AND o.mechanic_id = m.user_id)
+     ORDER BY m.current_location <-> ${at}
+     LIMIT ${q.limit}`;
+  return rows.map((r) => ({ mechanicId: r.user_id, distanceM: r.distance_m }));
+};

@@ -38,4 +38,19 @@ export class JobEventsService {
   publish(e: JobStatusChanged): void {
     this.bus.emit('status', e);
   }
+
+  /** A booking was created in 'searching' (matching starts here). */
+  onCreated(listener: (jobId: string) => void | Promise<void>): () => void {
+    const wrapped = (jobId: string) => {
+      void Promise.resolve()
+        .then(() => listener(jobId))
+        .catch((err: unknown) => this.logger.error(`Created listener failed: ${String(err)}`));
+    };
+    this.bus.on('created', wrapped);
+    return () => this.bus.off('created', wrapped);
+  }
+
+  publishCreated(jobId: string): void {
+    this.bus.emit('created', jobId);
+  }
 }

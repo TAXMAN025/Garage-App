@@ -16,6 +16,7 @@ import { vehicleTypeToDb } from '../customer/vehicles.service.js';
 import { PricingService } from '../pricing/pricing.service.js';
 import { MAX_UPLOAD_BYTES, STORAGE, type StorageService } from '../storage/storage.service.js';
 import { newJobCode } from './job-code.js';
+import { JobEventsService } from './job-events.service.js';
 import { JobStateMachine } from './job-state-machine.js';
 import { jobInclude, toJob } from './job.mapper.js';
 
@@ -54,6 +55,7 @@ export class JobsService {
     private readonly prisma: PrismaService,
     private readonly pricing: PricingService,
     private readonly machine: JobStateMachine,
+    private readonly events: JobEventsService,
     @Inject(STORAGE) private readonly storage: StorageService,
   ) {}
 
@@ -186,6 +188,7 @@ export class JobsService {
       }
     }
     if (!jobId) throw new Error('Could not allocate a job code');
+    this.events.publishCreated(jobId); // after commit: matching sends the first offers
     return this.get(customerId, jobId);
   }
 

@@ -7,6 +7,14 @@ export const jobInclude = {
   service: { select: { id: true, code: true, name: true } },
   vehicle: { select: { id: true, type: true, brand: true, model: true, plateNumber: true } },
   customer: { select: { id: true, name: true, phone: true } },
+  mechanic: {
+    select: {
+      id: true,
+      name: true,
+      phone: true,
+      mechanicProfile: { select: { ratingAvg: true, ratingCount: true, jobsCompleted: true } },
+    },
+  },
   statusEvents: { orderBy: { createdAt: 'asc' } },
 } satisfies Prisma.JobInclude;
 
@@ -37,7 +45,18 @@ export function toJob(
       name: j.customer.name ?? '',
       maskedPhone: maskPhone(j.customer.phone),
     },
-    mechanic: null, // assigned in P2.3
+    mechanic: j.mechanic
+      ? {
+          id: j.mechanic.id,
+          name: j.mechanic.name ?? '',
+          avatarUrl: null, // signed photo link comes with the tracking screens (P2.5)
+          ratingAvg: Number(j.mechanic.mechanicProfile?.ratingAvg ?? 0),
+          ratingCount: j.mechanic.mechanicProfile?.ratingCount ?? 0,
+          jobsCompleted: j.mechanic.mechanicProfile?.jobsCompleted ?? 0,
+          vehicleNumber: null,
+          maskedPhone: maskPhone(j.mechanic.phone),
+        }
+      : null,
     issueText: j.issueText,
     pickup: {
       address: j.pickupAddress ?? '',

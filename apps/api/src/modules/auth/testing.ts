@@ -22,6 +22,7 @@ export const testEnv = (overrides: Partial<Env> = {}): Env => ({
   JWT_REFRESH_SECRET: 'test-refresh-secret-0123456789',
   OTP_HASH_SECRET: 'test-otp-secret-0123456789',
   OTP_DEV_MODE: false,
+  OFFER_TTL_SECONDS: 45,
   PUBLIC_API_URL: 'http://localhost:3000',
   STORAGE_DRIVER: 'local',
   STORAGE_LOCAL_DIR: '.storage-test',

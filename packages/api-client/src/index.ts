@@ -4,6 +4,7 @@ import type { JobStatus } from '@garage/shared-types';
 export const SocketEvents = {
   JobStatusChanged: 'job:status',
   JobOffer: 'job:offer',
+  JobOfferClosed: 'job:offer_closed',
   MechanicLocation: 'mechanic:location',
 } as const;
 export type SocketEvent = (typeof SocketEvents)[keyof typeof SocketEvents];

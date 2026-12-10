@@ -34,6 +34,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "argon2": "^0.45.2",
+    "bullmq": "^6.7.13",
     "ioredis": "^6.1.1",
     "jose": "^6.3.1",
     "pg": "^8.23.1",
