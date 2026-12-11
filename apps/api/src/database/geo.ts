@@ -447,7 +447,11 @@ export const findEligibleMechanics = async (
        AND (${q.needsEquipmentId}::uuid IS NULL OR EXISTS (
               SELECT 1 FROM mechanic_equipment e
                WHERE e.mechanic_id = m.user_id AND e.equipment_id = ${q.needsEquipmentId}::uuid))
-       AND NOT EXISTS (SELECT 1 FROM job_offers o WHERE o.job_id = ${q.jobId}::uuid AND o.mechanic_id = m.user_id)
+       -- Skip mechanics with an open, rejected or lost offer for this job; an offer that simply
+       -- expired (they missed it) can be sent again while the job keeps searching.
+       AND NOT EXISTS (SELECT 1 FROM job_offers o
+                        WHERE o.job_id = ${q.jobId}::uuid AND o.mechanic_id = m.user_id
+                          AND (o.response IS NULL OR o.response <> 'expired'))
      ORDER BY m.current_location <-> ${at}
      LIMIT ${q.limit}`;
   return rows.map((r) => ({ mechanicId: r.user_id, distanceM: r.distance_m }));

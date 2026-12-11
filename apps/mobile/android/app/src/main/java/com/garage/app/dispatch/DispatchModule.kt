@@ -61,6 +61,17 @@ class DispatchModule(private val ctx: ReactApplicationContext) : ReactContextBas
     Notifications.showOffer(ctx, offerId, title, body, expiresAtMs.toLong())
   }
 
+  /** Looping siren + vibration while the offer popup is open; stops itself at `untilMs`. */
+  @ReactMethod
+  fun startOfferAlert(untilMs: Double) {
+    OfferAlert.start(ctx, untilMs.toLong())
+  }
+
+  @ReactMethod
+  fun stopOfferAlert() {
+    OfferAlert.stop()
+  }
+
   @ReactMethod
   fun cancelOffer(offerId: String) {
     Notifications.cancelOffer(ctx, offerId)

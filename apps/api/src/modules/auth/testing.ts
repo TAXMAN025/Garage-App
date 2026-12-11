@@ -23,6 +23,8 @@ export const testEnv = (overrides: Partial<Env> = {}): Env => ({
   OTP_HASH_SECRET: 'test-otp-secret-0123456789',
   OTP_DEV_MODE: false,
   OFFER_TTL_SECONDS: 45,
+  SEARCH_TIMEOUT_MINUTES: 0,
+  SEARCH_RESCAN_SECONDS: 5,
   LOCATION_PERSIST_SECONDS: 30,
   FCM_PROJECT_ID: '',
   FCM_CLIENT_EMAIL: '',

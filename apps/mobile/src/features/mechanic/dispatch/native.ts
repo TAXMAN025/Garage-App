@@ -17,6 +17,8 @@ interface DispatchNative {
   isOnlineServiceRunning(): Promise<boolean>;
   showOffer(offerId: string, title: string, body: string, expiresAtMs: number): void;
   cancelOffer(offerId: string): void;
+  startOfferAlert(untilMs: number): void;
+  stopOfferAlert(): void;
   canUseFullScreenIntent(): Promise<boolean>;
   openFullScreenIntentSettings(): void;
   addListener(event: string): void;
@@ -38,6 +40,9 @@ export const dispatchNative = {
   showOffer: (offerId: string, title: string, body: string, expiresAtMs: number) =>
     mod?.showOffer(offerId, title, body, expiresAtMs),
   cancelOffer: (offerId: string) => mod?.cancelOffer(offerId),
+  /** Looping siren + vibration until stopOfferAlert or `untilMs`, whichever comes first. */
+  startOfferAlert: (untilMs: number) => mod?.startOfferAlert(untilMs),
+  stopOfferAlert: () => mod?.stopOfferAlert(),
   canUseFullScreenIntent: () => (mod ? mod.canUseFullScreenIntent() : Promise.resolve(true)),
   openFullScreenIntentSettings: () => mod?.openFullScreenIntentSettings(),
   onLocation(listener: (fix: NativeFix) => void): () => void {

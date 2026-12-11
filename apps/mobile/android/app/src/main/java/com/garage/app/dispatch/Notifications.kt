@@ -5,8 +5,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
-import android.media.RingtoneManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -16,7 +14,9 @@ import com.garage.app.R
 /** Notification channels and the full-screen job offer. */
 object Notifications {
   const val CHANNEL_ONLINE = "online"
-  const val CHANNEL_OFFERS = "job_offers"
+  /** Silent channel: OfferAlert plays the looping siren itself (a channel sound plays only once). */
+  const val CHANNEL_OFFERS = "job_offers_alert"
+  private const val OLD_CHANNEL_OFFERS = "job_offers"
   const val EXTRA_OFFER_ID = "garageOfferId"
 
   fun ensureChannels(context: Context) {
@@ -30,19 +30,13 @@ object Notifications {
     )
     nm.createNotificationChannel(
       NotificationChannel(CHANNEL_OFFERS, "Job requests", NotificationManager.IMPORTANCE_HIGH).apply {
-        description = "New job requests; you have a few seconds to accept"
-        enableVibration(true)
-        vibrationPattern = longArrayOf(0, 600, 300, 600, 300, 600)
-        setSound(
-          RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE),
-          AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-            .build(),
-        )
+        description = "New job requests; a siren rings until you accept or reject"
+        enableVibration(false)
+        setSound(null, null)
         lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
       },
     )
+    nm.deleteNotificationChannel(OLD_CHANNEL_OFFERS)
   }
 
   private fun notificationId(offerId: String) = offerId.hashCode()
@@ -76,6 +70,7 @@ object Notifications {
       .setContentIntent(pending)
       .setFullScreenIntent(pending, true)
       .build()
+    OfferAlert.start(context, expiresAtMs)
     try {
       NotificationManagerCompat.from(context).notify(notificationId(offerId), n)
     } catch (e: SecurityException) {
@@ -84,6 +79,7 @@ object Notifications {
   }
 
   fun cancelOffer(context: Context, offerId: String) {
+    OfferAlert.stop()
     NotificationManagerCompat.from(context).cancel(notificationId(offerId))
   }
 }

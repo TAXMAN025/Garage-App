@@ -151,6 +151,7 @@ describe.skipIf(!process.env.DATABASE_URL)('matching and offers (e2e)', () => {
   beforeAll(async () => {
     process.env.REDIS_URL = '';
     process.env.OFFER_TTL_SECONDS = '2';
+    process.env.SEARCH_TIMEOUT_MINUTES = '0'; // these cases expect an immediate give-up
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
     app = moduleRef.createNestApplication<NestExpressApplication>();
     app.setGlobalPrefix('v1');

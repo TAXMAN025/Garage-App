@@ -20,6 +20,7 @@ import { useAvailability } from '../../availability';
 import { dispatchApi } from '../../dispatch/api';
 import { useQuoteDraft } from '../../active-job/quoteDraft';
 import { useIncomingOffer } from '../api';
+import { dispatchNative } from '../../dispatch/native';
 
 const closedMessage = {
   lost: 'Another mechanic took this job',
@@ -83,6 +84,7 @@ export function IncomingOfferScreen() {
   const closed = useAvailability((s) => s.closedOffer);
   const setClosedOffer = useAvailability((s) => s.setClosedOffer);
   const expiresAt = live ? offer.data?.expiresAt : undefined;
+  const offerId = offer.data?.id;
   const [answering, setAnswering] = useState<'accept' | 'reject' | null>(null);
   const [openedAt] = useState(() => Date.now());
   const [now, setNow] = useState(openedAt);
@@ -99,6 +101,12 @@ export function IncomingOfferScreen() {
     return () => clearInterval(t);
   }, []);
 
+  // Siren while the offer is on screen; leaving it (accept, reject, expiry, closed) stops it.
+  useEffect(() => {
+    dispatchNative.startOfferAlert(openedAt + ringTotal * 1000);
+    return () => dispatchNative.stopOfferAlert();
+  }, [openedAt, ringTotal]);
+
   useEffect(() => {
     if (left > 0 || answering) return;
     toast.show('Offer expired');
@@ -107,11 +115,13 @@ export function IncomingOfferScreen() {
 
   // The server closed this offer (someone else won, it expired, the customer cancelled).
   useEffect(() => {
-    if (!live || !closed || closed.offerId !== offer.data?.id || answering) return;
+    if (!live || !closed || answering) return;
+    // The close handler clears the cached offer too, so a null offer here means it was this one.
+    if (offerId && closed.offerId !== offerId) return;
     setClosedOffer(null);
     toast.show(closedMessage[closed.reason]);
     navigation.goBack();
-  }, [live, closed, offer.data?.id, answering, setClosedOffer, toast, navigation]);
+  }, [live, closed, offerId, answering, setClosedOffer, toast, navigation]);
 
   const acceptLive = async (o: { id: string; job: { code: string } }) => {
     setAnswering('accept');

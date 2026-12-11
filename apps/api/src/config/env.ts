@@ -18,6 +18,10 @@ const schema = z.object({
   OTP_DEV_MODE: bool,
   /** How long mechanics have to accept an offer before the search widens. */
   OFFER_TTL_SECONDS: z.coerce.number().int().min(1).max(300).default(45),
+  /** Keep a job searching this long when nobody is free; 0 = give up as soon as nobody is found. */
+  SEARCH_TIMEOUT_MINUTES: z.coerce.number().int().min(0).max(180).default(30),
+  /** While nobody is free, look again this often (a mechanic coming online gets the job within it). */
+  SEARCH_RESCAN_SECONDS: z.coerce.number().int().min(1).max(60).default(5),
   /** Base URL the apps reach the API at; used in local-storage signed URLs. */
   PUBLIC_API_URL: z.string().default(''),
   /** 'local' = files on disk behind HMAC-signed URLs (dev only); 's3' = S3-compatible private bucket. */

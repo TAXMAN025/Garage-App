@@ -1,7 +1,7 @@
 import { JobStatus } from '@garage/shared-types';
 import { space } from '@garage/ui-tokens';
 import { Search, SearchX } from 'lucide-react-native';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, StyleSheet } from 'react-native';
 import { PulseRing } from '../../../../components/PulseRing';
 import { Button, Card, EmptyState, Screen, Text } from '../../../../components/ui';
@@ -16,6 +16,13 @@ export function SearchingScreen() {
   const [cancelOpen, setCancelOpen] = useState(false);
   const retry = useJobSimulator((s) => s.startBooking);
   const booked = useJobSimulator((s) => s.booked);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, []);
+  // The server keeps looking (and re-offering) for a while; say so once it's been a minute.
+  const waitingLong = !!job && now - Date.parse(job.createdAt) > 60_000;
 
   if (job?.status === JobStatus.NoMechanic) {
     return (
@@ -56,7 +63,9 @@ export function SearchingScreen() {
         Finding a mechanic near you
       </Text>
       <Text color="secondary" align="center">
-        We're asking the nearest mechanics who can fix this. Usually under a minute.
+        {waitingLong
+          ? "Still looking. We'll keep asking mechanics as they come online and alert you the moment one accepts."
+          : "We're asking the nearest mechanics who can fix this. Usually under a minute."}
       </Text>
       {job ? (
         <Card style={styles.card}>

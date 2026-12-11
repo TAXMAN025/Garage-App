@@ -24,8 +24,9 @@ import { STORAGE, type StorageService } from '../storage/storage.service.js';
 
 /**
  * Matching and the offer loop (docs/ARCHITECTURE.md): offer the job to the nearest eligible
- * mechanics, wait OFFER_TTL_SECONDS, widen the radius (5 → 10 → 15 km up to the zone max), and
- * give up with 'no_mechanic'. Accepting goes through JobStateMachine, whose row lock lets exactly
+ * mechanics, wait OFFER_TTL_SECONDS, widen the radius (5 → 10 → 15 km up to the zone max), then
+ * keep looking at the widest radius every SEARCH_RESCAN_SECONDS (missed offers are re-sent) until
+ * SEARCH_TIMEOUT_MINUTES, and only then give up with 'no_mechanic'. Accepting goes through JobStateMachine, whose row lock lets exactly
  * one mechanic win.
  */
 @Injectable()
@@ -46,6 +47,10 @@ export class MatchingService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit(): void {
     this.scheduler.start((jobId, attempt) => this.onExpiry(jobId, attempt));
+    // In-process timers don't survive a restart: pick up jobs that were still searching.
+    void this.resumeSearching().catch((e: unknown) =>
+      this.logger.error(`Could not resume searching jobs: ${String(e)}`),
+    );
     this.unsubscribe.push(this.jobEvents.onCreated((jobId) => this.runRound(jobId, 0)));
     this.unsubscribe.push(
       this.jobEvents.subscribe(async (e) => {
@@ -56,6 +61,15 @@ export class MatchingService implements OnModuleInit, OnModuleDestroy {
         }
       }),
     );
+  }
+
+  private async resumeSearching(): Promise<void> {
+    const jobs = await this.prisma.job.findMany({
+      where: { status: JobStatus.searching },
+      select: { id: true, searchAttempt: true },
+    });
+    for (const j of jobs) await this.onExpiry(j.id, j.searchAttempt ?? 0);
+    if (jobs.length) this.logger.log(`Resumed matching for ${jobs.length} searching job(s)`);
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -90,8 +104,11 @@ export class MatchingService implements OnModuleInit, OnModuleDestroy {
       const snap = job.priceSnapshot as unknown as PriceSnapshot;
       const now = new Date(this.clock.now());
 
-      for (let i = expectedAttempt; i < steps.length; i++) {
-        const radiusM = steps[i] ?? job.zone.maxRadiusM;
+      // Widen through the zone's radii; once at the widest, each later round is one more look
+      // there (the job keeps searching until SEARCH_TIMEOUT_MINUTES, rescanning every few seconds).
+      const lastIdx = steps.length - 1;
+      for (let i = expectedAttempt; ; i++) {
+        const radiusM = steps[Math.min(i, lastIdx)] ?? job.zone.maxRadiusM;
         const found = await findEligibleMechanics(tx, {
           jobId,
           point,
@@ -101,40 +118,64 @@ export class MatchingService implements OnModuleInit, OnModuleDestroy {
           needsEquipmentId: job.service.needsEquipmentId,
           limit: OFFER_BATCH,
         });
-        if (!found.length) continue;
-        const attempt = i + 1;
-        const expiresAt = new Date(now.getTime() + ttlMs);
-        const earning = estEarning(snap);
-        await tx.jobOffer.createMany({
-          data: found.map((m) => ({
-            jobId,
-            mechanicId: m.mechanicId,
+        if (found.length) {
+          const attempt = i + 1;
+          const expiresAt = new Date(now.getTime() + ttlMs);
+          const earning = BigInt(estEarning(snap));
+          for (const m of found) {
+            // A mechanic who missed an earlier offer for this job gets the same row reopened.
+            await tx.jobOffer.upsert({
+              where: { jobId_mechanicId: { jobId, mechanicId: m.mechanicId } },
+              create: {
+                jobId,
+                mechanicId: m.mechanicId,
+                attempt,
+                distanceM: m.distanceM,
+                estEarning: earning,
+                sentAt: now,
+                expiresAt,
+              },
+              update: {
+                attempt,
+                distanceM: m.distanceM,
+                estEarning: earning,
+                sentAt: now,
+                expiresAt,
+                response: null,
+                respondedAt: null,
+              },
+            });
+          }
+          await tx.job.update({
+            where: { id: jobId },
+            data: { searchAttempt: attempt, searchRadiusM: radiusM },
+          });
+          return {
+            kind: 'sent' as const,
             attempt,
-            distanceM: m.distanceM,
-            estEarning: BigInt(earning),
-            sentAt: now,
-            expiresAt,
-          })),
-        });
-        await tx.job.update({
-          where: { id: jobId },
-          data: { searchAttempt: attempt, searchRadiusM: radiusM },
-        });
-        return {
-          kind: 'sent' as const,
-          attempt,
-          radiusM,
-          mechanicIds: found.map((m) => m.mechanicId),
-        };
+            radiusM,
+            mechanicIds: found.map((m) => m.mechanicId),
+          };
+        }
+        if (i >= lastIdx) break;
       }
+      const attempt = Math.max(expectedAttempt, lastIdx) + 1;
       await tx.job.update({
         where: { id: jobId },
-        data: { searchAttempt: steps.length, searchRadiusM: steps.at(-1) ?? null },
+        data: { searchAttempt: attempt, searchRadiusM: steps.at(-1) ?? null },
       });
-      return { kind: 'exhausted' as const, radiusM: steps.at(-1) ?? 0 };
+      const deadline = job.createdAt.getTime() + this.env.SEARCH_TIMEOUT_MINUTES * 60_000;
+      return now.getTime() < deadline
+        ? { kind: 'waiting' as const, attempt }
+        : { kind: 'exhausted' as const, radiusM: steps.at(-1) ?? 0 };
     });
 
     if (!result) return;
+    if (result.kind === 'waiting') {
+      // Nobody free yet: look again shortly (same timer as an offer round, so a cancel stops it).
+      await this.scheduler.schedule(jobId, result.attempt, this.env.SEARCH_RESCAN_SECONDS * 1000);
+      return;
+    }
     if (result.kind === 'exhausted') {
       try {
         await this.machine.transition(
