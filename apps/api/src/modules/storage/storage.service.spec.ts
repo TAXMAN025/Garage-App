@@ -1,4 +1,5 @@
 import { FakeClock, testEnv } from '../auth/testing.js';
+import { captureRequestOrigin } from './request-origin.js';
 import { LocalStorageService } from './storage.service.js';
 
 const setup = () => {
@@ -42,5 +43,47 @@ describe('LocalStorageService signed URLs', () => {
     expect(() => storage.pathFor('../etc/passwd')).toThrow(/Invalid storage key/);
     expect(() => storage.pathFor('kyc/../../secret')).toThrow(/Invalid storage key/);
     expect(storage.pathFor('kyc/u1/a.jpg')).toMatch(/\.storage-test\/kyc\/u1\/a\.jpg$/);
+  });
+});
+
+describe('LocalStorageService link host', () => {
+  const run = (
+    publicUrl: string,
+    origin: string | undefined,
+    fn: (s: LocalStorageService) => Promise<string>,
+  ) => {
+    const storage = new LocalStorageService(
+      { ...testEnv(), PUBLIC_API_URL: publicUrl },
+      new FakeClock(),
+    );
+    if (!origin) return fn(storage);
+    return new Promise<string>((resolve, reject) => {
+      captureRequestOrigin(
+        { get: () => origin.replace(/^https?:\/\//, ''), protocol: 'http' } as never,
+        {} as never,
+        () => void fn(storage).then(resolve, reject),
+      );
+    });
+  };
+
+  it('uses the address the request came in on when PUBLIC_API_URL is empty', async () => {
+    const url = await run(
+      '',
+      'http://192.168.1.50:3000',
+      async (s) => (await s.presignUpload('kyc/u1/a.jpg', 'image/jpeg')).url,
+    );
+    expect(url.startsWith('http://192.168.1.50:3000/v1/storage/local?')).toBe(true);
+  });
+
+  it('prefers an explicit PUBLIC_API_URL', async () => {
+    const url = await run('https://api.example.test', 'http://192.168.1.50:3000', (s) =>
+      s.presignDownload('kyc/u1/a.jpg'),
+    );
+    expect(url.startsWith('https://api.example.test/v1/storage/local?')).toBe(true);
+  });
+
+  it('falls back to localhost outside a request', async () => {
+    const url = await run('', undefined, (s) => s.presignDownload('kyc/u1/a.jpg'));
+    expect(url.startsWith('http://localhost:')).toBe(true);
   });
 });

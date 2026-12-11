@@ -10,6 +10,7 @@ import {
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { Clock } from '../../common/clock.js';
 import type { Env } from '../../config/env.js';
+import { requestOrigin } from './request-origin.js';
 
 export const UPLOAD_TTL_S = 10 * 60;
 export const DOWNLOAD_TTL_S = 5 * 60;
@@ -125,7 +126,8 @@ export class LocalStorageService implements StorageService {
       sig,
       ...(contentType ? { ct: contentType } : {}),
     });
-    return `${this.env.PUBLIC_API_URL}/v1/storage/local?${q.toString()}`;
+    const base = this.env.PUBLIC_API_URL || requestOrigin() || `http://localhost:${this.env.PORT}`;
+    return `${base}/v1/storage/local?${q.toString()}`;
   }
 
   /** Absolute path for a key, refusing anything that escapes the storage root. */

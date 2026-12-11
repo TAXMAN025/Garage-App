@@ -50,7 +50,7 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
     throw new Error(`Invalid environment (see apps/api/.env.example): ${problems}`);
   }
   const env = parsed.data;
-  if (!env.PUBLIC_API_URL) env.PUBLIC_API_URL = `http://localhost:${env.PORT}`;
+  // Empty PUBLIC_API_URL: storage links use the address each request came in on (request-origin.ts).
   if (env.STORAGE_DRIVER === 'local' && env.STORAGE_SIGNING_SECRET.length < 16) {
     throw new Error('STORAGE_SIGNING_SECRET (16+ chars) is required with STORAGE_DRIVER=local');
   }

@@ -20,7 +20,7 @@ describe('loadEnv', () => {
     const env = loadEnv({ ...base, OTP_DEV_MODE: 'true' });
     expect(env.OTP_DEV_MODE).toBe(true);
     expect(env.STORAGE_DRIVER).toBe('local');
-    expect(env.PUBLIC_API_URL).toBe('http://localhost:3000');
+    expect(env.PUBLIC_API_URL).toBe('');
   });
 
   it('accepts a strong production config', () => {

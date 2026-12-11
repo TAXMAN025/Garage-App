@@ -22,9 +22,10 @@ import { docLabel, type KycDocType, REQUIRED_DOCS, useKycStore } from '../store'
 type Nav = NativeStackNavigationProp<MechanicOnboardingParamList>;
 const useNav = () => useNavigation<Nav>();
 
-async function pickImage(
-  source: 'camera' | 'library',
-): Promise<{ uri: string; type?: string } | null> {
+type Picked = { uri: string; type?: string } | { error: string } | null;
+
+/** Pick a photo. null = the user backed out; `error` = the camera or gallery couldn't open. */
+async function pickImage(source: 'camera' | 'library'): Promise<Picked> {
   const opts = {
     mediaType: 'photo' as const,
     quality: 0.8 as const,
@@ -35,6 +36,16 @@ async function pickImage(
     source === 'camera'
       ? await launchCamera({ ...opts, cameraType: 'front' })
       : await launchImageLibrary(opts);
+  if (res.errorCode) {
+    return {
+      error:
+        res.errorCode === 'camera_unavailable'
+          ? 'No camera available on this phone.'
+          : res.errorCode === 'permission'
+            ? 'Allow camera and photo access for Garage in Settings, then try again.'
+            : (res.errorMessage ?? 'Could not open the camera or gallery.'),
+    };
+  }
   const asset = res.assets?.[0];
   return asset?.uri ? { uri: asset.uri, type: asset.type } : null;
 }
@@ -82,6 +93,10 @@ export function KycInfoScreen() {
           onPress={async () => {
             const picked = await pickImage('library');
             if (!picked) return;
+            if ('error' in picked) {
+              toast.show(picked.error, 'danger');
+              return;
+            }
             update({ photoUri: picked.uri, avatarKey: null });
             try {
               update({ avatarKey: await uploadKycFile('avatar', picked.uri, picked.type) });
@@ -213,10 +228,20 @@ function DocumentRow({ type }: { type: KycDocType }) {
   const { colors } = useTheme();
   const needsNumber = type !== 'selfie';
   const [last4, setLast4] = useState(doc?.last4 ?? '');
+  const [cameraFailed, setCameraFailed] = useState(false);
+  const toast = useToast();
 
-  const upload = async () => {
-    const picked = await pickImage(type === 'selfie' ? 'camera' : 'library');
+  const upload = async (
+    source: 'camera' | 'library' = type === 'selfie' ? 'camera' : 'library',
+  ) => {
+    const picked = await pickImage(source);
     if (!picked) return;
+    if ('error' in picked) {
+      // Don't leave the button silently dead: say why, and let a selfie come from the gallery.
+      toast.show(picked.error, 'danger');
+      if (source === 'camera') setCameraFailed(true);
+      return;
+    }
     const base = { uri: picked.uri, last4: needsNumber ? last4 || null : null };
     setDocument(type, { ...base, fileKey: null, upload: 'uploading' });
     try {
@@ -243,7 +268,7 @@ function DocumentRow({ type }: { type: KycDocType }) {
         </Text>
       ) : doc?.upload === 'error' ? (
         <Text variant="caption" color="danger">
-          Upload failed. Try again.
+          Upload failed. Check your connection, then tap Replace photo.
         </Text>
       ) : null}
       {needsNumber ? (
@@ -267,6 +292,15 @@ function DocumentRow({ type }: { type: KycDocType }) {
         variant="secondary"
         onPress={() => void upload()}
       />
+      {type === 'selfie' && cameraFailed ? (
+        <Button
+          testID="kyc-selfie-gallery"
+          label="Choose a selfie from the gallery"
+          icon={FileUp}
+          variant="ghost"
+          onPress={() => void upload('library')}
+        />
+      ) : null}
     </Card>
   );
 }
@@ -301,6 +335,13 @@ export function KycDocumentsScreen() {
     !busy &&
     REQUIRED_DOCS.every((t) => draftReady(t, documents[t]) || (resubmitting && onFile(t))) &&
     (!resubmitting || draftDocuments(documents).length > 0);
+  const missing = REQUIRED_DOCS.filter(
+    (t) => !draftReady(t, documents[t]) && !(resubmitting && onFile(t)),
+  ).map((t) =>
+    documents[t]?.upload === 'done' && t !== 'selfie'
+      ? `${docLabel[t]} last 4 digits`
+      : docLabel[t],
+  );
 
   // After a rejection, send only the replaced documents with the details already on file.
   const resubmit = () => {
@@ -345,6 +386,12 @@ export function KycDocumentsScreen() {
       {(['aadhaar', 'driving_licence', 'vehicle_rc', 'selfie'] as KycDocType[]).map((t) => (
         <DocumentRow key={t} type={t} />
       ))}
+      {!complete && !busy && missing.length ? (
+        // Say why Next is disabled instead of leaving the mechanic guessing.
+        <Text variant="caption" color="secondary" align="center" testID="kyc-docs-missing">
+          Still needed: {missing.join(', ')}
+        </Text>
+      ) : null}
     </KycStep>
   );
 }
