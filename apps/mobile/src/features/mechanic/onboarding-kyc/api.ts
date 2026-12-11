@@ -57,3 +57,12 @@ export function useSubmitKyc() {
       qc.setQueryData([...queryKeys.mechanicProfile, profile.kycStatus], profile),
   });
 }
+
+/** DELETE /v1/mechanic/signup: undo a sign-up that was never submitted, freeing the number. */
+export function cancelMechanicSignup(): Promise<void> {
+  return fromSource<void>({
+    feature: 'kyc',
+    mock: () => mockResponse(undefined),
+    api: () => http.delete<void>('/mechanic/signup'),
+  });
+}

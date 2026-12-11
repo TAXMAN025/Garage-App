@@ -69,6 +69,21 @@ describe('dev menu', () => {
     expect(await screen.findByTestId(home)).toBeTruthy();
   });
 
+  it('lets a mechanic leave sign-up from step 1 (back opens a choice, log out works)', async () => {
+    useAuthStore.getState().signIn({
+      userId: 'm-new',
+      name: 'New Mechanic',
+      role: 'mechanic',
+      kycStatus: 'pending',
+    });
+    await render(<App />);
+    expect(await screen.findByTestId('screen-KycInfo')).toBeTruthy();
+    await press('kyc-leave');
+    expect(await screen.findByTestId('kyc-cancel-signup')).toBeTruthy();
+    await press('kyc-logout-later');
+    expect(await screen.findByTestId('screen-Splash')).toBeTruthy();
+  });
+
   it('log out returns to the auth stack', async () => {
     await render(<App />);
     await openDevMenuAndPress('dev-login-customer');

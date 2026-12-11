@@ -11,7 +11,7 @@ import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { TokensService } from '../src/modules/auth/tokens.service.js';
 
-const PHONES = ['+916000000401', '+916000000402'];
+const PHONES = ['+916000000401', '+916000000402', '+916000000403'];
 const NO_PHONE_EMAIL = 'p12-no-phone@example.test';
 // A tiny valid JPEG header is enough: storage checks presence and size, not image content.
 const JPEG = Buffer.from([
@@ -36,6 +36,7 @@ describe.skipIf(!process.env.DATABASE_URL)('mechanic KYC (e2e)', () => {
     await prisma.mechanicEquipment.deleteMany({ where });
     await prisma.mechanicBankAccount.deleteMany({ where });
     await prisma.mechanicProfile.deleteMany({ where: { userId: { in: ids } } });
+    await prisma.customerProfile.deleteMany({ where: { userId: { in: ids } } });
     await prisma.refreshToken.deleteMany({ where: { userId: { in: ids } } });
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   };
@@ -303,5 +304,31 @@ describe.skipIf(!process.env.DATABASE_URL)('mechanic KYC (e2e)', () => {
       .expect(403);
     await prisma.refreshToken.deleteMany({ where: { userId: customer.id } });
     await prisma.user.delete({ where: { id: customer.id } });
+  });
+
+  it('lets a mechanic cancel sign-up before submitting, freeing the number for a customer', async () => {
+    const m = await mechanic({ phone: PHONES[2] });
+    await http().delete('/v1/mechanic/signup').set('Authorization', m.auth).expect(204);
+    expect(await prisma.user.findUnique({ where: { id: m.id } })).toBeNull();
+
+    await http()
+      .post('/v1/auth/otp/send')
+      .send({ channel: 'phone', value: PHONES[2], role: 'customer' })
+      .expect(200);
+    const res = await http()
+      .post('/v1/auth/otp/verify')
+      .send({ channel: 'phone', value: PHONES[2], role: 'customer', code: '123456' })
+      .expect(200);
+    expect(res.body.user.role).toBe('customer');
+  });
+
+  it('refuses to cancel sign-up once KYC was submitted', async () => {
+    const m = await prisma.user.findUniqueOrThrow({ where: { phone: PHONES[0] } });
+    const t = await tokens.issueForLogin({ typ: 'user', sub: m.id, role: 'mechanic' });
+    await http()
+      .delete('/v1/mechanic/signup')
+      .set('Authorization', `Bearer ${t.accessToken}`)
+      .expect(409);
+    expect(await prisma.user.findUnique({ where: { id: m.id } })).not.toBeNull();
   });
 });

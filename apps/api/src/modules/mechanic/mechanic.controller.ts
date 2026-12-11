@@ -1,4 +1,13 @@
-import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
+  Post,
+} from '@nestjs/common';
 import type { Equipment, MechanicProfile, PresignedUpload, Skill } from '@garage/shared-types';
 import {
   type KycSubmitInput,
@@ -41,6 +50,13 @@ export class MechanicController {
     @Body(new ZodPipe(kycUploadRequestSchema)) body: KycUploadRequest,
   ): Promise<PresignedUpload> {
     return this.kyc.createUpload(p.sub, body);
+  }
+
+  /** Undo the sign-up before submitting KYC; the number can then sign up again in any role. */
+  @Delete('signup')
+  @HttpCode(204)
+  cancelSignup(@CurrentUser() p: AuthPrincipal): Promise<void> {
+    return this.kyc.cancelSignup(p.sub);
   }
 
   @Post('kyc')

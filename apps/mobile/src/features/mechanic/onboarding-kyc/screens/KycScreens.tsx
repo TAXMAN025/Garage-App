@@ -17,6 +17,7 @@ import { useMe } from '../../../shared/profile/api';
 import { useCatalogueOptions, useMechanicProfile } from '../../profile/api';
 import { uploadKycFile, useSubmitKyc } from '../api';
 import { KycStep } from '../KycStep';
+import { useLeaveSignup } from '../LeaveSignup';
 import { docLabel, type KycDocType, REQUIRED_DOCS, useKycStore } from '../store';
 
 type Nav = NativeStackNavigationProp<MechanicOnboardingParamList>;
@@ -59,6 +60,7 @@ export function KycInfoScreen() {
   const toast = useToast();
   const { colors } = useTheme();
   const displayName = name || sessionName;
+  const { sheet: leaveSheet } = useLeaveSignup();
 
   return (
     <KycStep
@@ -123,6 +125,7 @@ export function KycInfoScreen() {
         onChangeText={(t) => update({ homeArea: t })}
         hint="We send you jobs near this area first."
       />
+      {leaveSheet}
     </KycStep>
   );
 }

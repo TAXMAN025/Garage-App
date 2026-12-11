@@ -255,4 +255,40 @@ export class KycService {
     if (!doc) throw new NotFoundException('Document not found');
     return { url: await this.storage.presignDownload(doc.fileKey) };
   }
+
+  /**
+   * Undo a mechanic sign-up before anything was submitted for review, so the phone number can be
+   * used again (for example as a customer). Refused once KYC was submitted or any job/offer exists.
+   */
+  async cancelSignup(userId: string): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const profile = await tx.mechanicProfile.findUnique({
+        where: { userId },
+        select: { kycStatus: true },
+      });
+      if (!profile) throw new NotFoundException('Mechanic profile not found');
+      if (profile.kycStatus !== 'pending') {
+        throw new ConflictException(
+          'Your documents were already submitted. Contact support to close this account.',
+        );
+      }
+      const [docs, jobs, offers] = await Promise.all([
+        tx.mechanicDocument.count({ where: { mechanicId: userId } }),
+        tx.job.count({ where: { mechanicId: userId } }),
+        tx.jobOffer.count({ where: { mechanicId: userId } }),
+      ]);
+      if (docs + jobs + offers > 0) {
+        throw new ConflictException('This account has activity. Contact support to close it.');
+      }
+      await tx.mechanicSkill.deleteMany({ where: { mechanicId: userId } });
+      await tx.mechanicVehicleType.deleteMany({ where: { mechanicId: userId } });
+      await tx.mechanicEquipment.deleteMany({ where: { mechanicId: userId } });
+      await tx.mechanicBankAccount.deleteMany({ where: { mechanicId: userId } });
+      await tx.userDevice.deleteMany({ where: { userId } });
+      await tx.notification.deleteMany({ where: { userId } });
+      await tx.refreshToken.deleteMany({ where: { userId } });
+      await tx.mechanicProfile.delete({ where: { userId } });
+      await tx.user.delete({ where: { id: userId } });
+    });
+  }
 }
