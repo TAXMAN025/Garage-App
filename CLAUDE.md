@@ -4,10 +4,11 @@ On-demand roadside assistance: customers book nearby mechanics (puncture, batter
 
 ## Repo layout (pnpm + Turborepo monorepo)
 
+The admin panel (Next.js) lives in its own repository, **Garage-admin**, with a copy of `packages/`; keep shared types and tokens in sync in both.
+
 ```
 apps/mobile   React Native CLI (NO Expo). ONE app for customers and mechanics; role from the session picks the navigator
 apps/api      NestJS + Prisma + PostgreSQL/PostGIS (Neon) + Redis (Upstash) + BullMQ + Socket.io
-apps/admin    Next.js App Router + Tailwind
 packages/shared-types  packages/api-client  packages/validation (zod)  packages/ui-tokens  packages/config
 ```
 
@@ -18,7 +19,6 @@ Reference docs: `docs/ARCHITECTURE.md` (schema, state machine, API), `docs/DESIG
 ```bash
 pnpm install
 pnpm dev:api                 # NestJS on :3000
-pnpm dev:admin               # Next.js on :3001
 pnpm --filter mobile start   # Metro
 pnpm --filter mobile android          # react-native run-android
 pnpm --filter api prisma migrate dev

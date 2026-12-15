@@ -7,7 +7,6 @@
   },
   "scripts": {
     "dev:api": "pnpm --filter api start:dev",
-    "dev:admin": "pnpm --filter admin dev",
     "dev:mobile": "pnpm --filter mobile start",
     "build": "turbo run build",
     "lint": "turbo run lint",
