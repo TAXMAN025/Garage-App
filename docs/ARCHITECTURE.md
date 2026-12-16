@@ -1,6 +1,6 @@
 # Garage: Project Structure and Database Architecture
 
-As of 2026-12-09
+As of 2026-12-16
 
 ## Summary and tech stack
 
@@ -19,18 +19,18 @@ Garage is built as one monorepo: a bare React Native CLI codebase that ships one
 | Cache and queues | Redis + BullMQ | Live mechanic positions, offer timeouts, radius expansion, notifications |
 | Real-time | Socket.io (NestJS gateway, Redis adapter) | Job status and tracking to customer, mechanic and admin |
 | Admin panel | Next.js (App Router) + TanStack Table | Ops dashboards and CRUD screens |
-| Payments | Razorpay with Route (split payments) | Commission kept automatically |
+| Payments | Mechanic subscription (₹799/month) through Razorpay Orders + webhook; a mock gateway until launch | Customers pay the mechanic directly (cash or UPI); the platform takes no commission. See [Business model and payments](#business-model-and-payments) |
 | Storage | S3-compatible bucket with signed URLs | KYC documents, issue photos, voice notes, invoices |
 | SMS / OTP / masking | MSG91 or Exotel (or Twilio) | OTP login and masked calls |
 |  |  |  |
 
 ## Database choice
 
-Use PostgreSQL 16 with the PostGIS extension as the single source of truth, with Redis beside it for fast-changing data. MongoDB or Firebase as the main store would make the money side (quotes, invoices, commission, payouts) much harder to keep correct.
+Use PostgreSQL 16 with the PostGIS extension as the single source of truth, with Redis beside it for fast-changing data. MongoDB or Firebase as the main store would make the money side (quotes, subscriptions and their payments) much harder to keep correct.
 
 **Why PostgreSQL + PostGIS**
 
-- **Money needs transactions.** Accepting a quote, closing a job, writing the invoice and the ledger entries must all succeed or all fail together. Postgres gives full ACID transactions.
+- **Money needs transactions.** Accepting a quote, closing a job, recording a subscription payment and activating the subscription must all succeed or all fail together. Postgres gives full ACID transactions.
 - **The data is relational.** Users own vehicles, jobs link a customer, a mechanic, a vehicle, a service, a zone, quotes, payments and reviews. Foreign keys stop orphan rows.
 - **Nearest-mechanic search is built in.** PostGIS `geography` columns with a GiST index answer "eligible mechanics within 5 km, nearest first" in milliseconds using `ST_DWithin` and the `<->` distance operator.
 - **Zones are polygons.** Admin-drawn service areas are stored as PostGIS polygons; `ST_Contains` tells which zone (and price) a booking falls in.
@@ -51,6 +51,33 @@ Use PostgreSQL 16 with the PostGIS extension as the single source of truth, with
 - Every table has `created_at` and `updated_at` (`timestamptz`). User-facing tables use soft delete (`deleted_at`).
 - Status fields use Postgres enums or `text` with a `CHECK` constraint.
 
+## Business model and payments
+
+Decided 2026-12-16. **Mechanics pay a monthly subscription; nobody pays the app per job.**
+
+- **One plan: ₹799 per month** (79 900 paise, 30 days). More plans can come later as rows in `subscription_plans`.
+- **Customers book for free.** No booking fee, no visit fee to the app, no commission. The customer pays the mechanic directly, in cash or by UPI to the mechanic's own UPI ID, for the amount on the approved quote.
+- **The app still runs the price.** The estimate, the mechanic's revised quote and the customer's approval stay in the app, so the customer knows the amount before work starts. The bill screen shows the approved total and says "Pay ₹X to the mechanic", with the mechanic's UPI ID.
+- **The mechanic closes the job** by tapping "Payment received" (cash or UPI). That moves the job `completed → paid`.
+
+**Mechanic flow**
+
+1. Sign up and verify the phone.
+2. **Buy subscription – ₹799/month.** Pay, then see "Payment successful".
+3. KYC steps, then "In review".
+4. Admin approves KYC. **The 30 days start at approval**, not at payment, so time spent in review isn't lost.
+5. The mechanic can go online and receive jobs while the subscription is active.
+6. **On expiry** the mechanic can't go online or receive offers and sees "Renew – ₹799". A job already in progress finishes normally; the mechanic is taken offline once it ends. Renewing while still active adds 30 days to the current end date; renewing after expiry starts 30 days from the payment.
+7. Reminders (push) 3 days and 1 day before the end.
+
+**KYC rejected after paying:** the mechanic can fix and resubmit; the paid period waits. If they give up, the ₹799 is refunded by an admin (real payments only; the mock gateway has nothing to refund).
+
+**Payment gateway, mock first.** For now there is **no real Razorpay**. `SUBSCRIPTION_PAYMENT_MODE=mock` makes `POST /v1/mechanic/subscription/purchase` record a captured payment straight away (gateway `mock`) and the app shows "Payment successful" after a short loading state. The server still writes the payment and subscription rows, so every check (can go online, expiry, matching) is real from day one. The mock is refused in production, like `OTP_DEV_MODE`. Later, `SUBSCRIPTION_PAYMENT_MODE=razorpay`: the same endpoint returns a Razorpay order, the app opens checkout, and the subscription is activated **only** by the signature-verified `payment.captured` webhook (idempotent on `gateway_payment_id`). One-time payments each month, not auto-renew (UPI AutoPay mandates can come later).
+
+**Not in the MVP:** commission, Razorpay Route, payouts, the job ledger, customer refunds, the customer wallet, cancellation fees and coupon cost sharing. The tables for them are listed under [Later: commission model](#later-commission-model) in case the model changes.
+
+**To check before launch:** Google Play's payments policy for selling a subscription inside the app (an exemption for real-world services may not cover "access to customer leads"; India allows user choice billing), and GST on the ₹799 (₹677.12 + ₹121.88 at 18% if registered) with a CA.
+
 ## Entities and relationships
 
 The MVP schema has about 40 tables in 8 domains, and `jobs` is the centre: almost everything else hangs off a job.
@@ -62,14 +89,15 @@ The MVP schema has about 40 tables in 8 domains, and `jobs` is the centre: almos
 | Mechanics | mechanic_profiles, mechanic_documents, skills, mechanic_skills, mechanic_vehicle_types, equipment, mechanic_equipment, mechanic_bank_accounts, mechanic_locations | MVP |
 | Catalogue and pricing | zones, services, service_required_skills, service_prices, surcharges | MVP |
 | Jobs | jobs, job_media, job_offers, job_status_events, job_location_trail | MVP |
-| Quotes and billing | quotes, quote_items, invoices | MVP |
-| Money | payments, refunds, ledger_entries, payouts | MVP |
+| Quotes and billing | quotes, quote_items | MVP (no tax invoice per job: the customer pays the mechanic directly) |
+| Subscriptions | subscription_plans, mechanic_subscriptions, subscription_payments | MVP |
+| Commission model | invoices, payments, refunds, ledger_entries, payouts | Later, only if the model changes |
 | Engagement and support | reviews, notifications, support_tickets, ticket_messages, coupons, coupon_redemptions | MVP (coupons in Phase 2) |
 | Phase 2 and 3 | membership_plans, memberships, parts_catalogue, service_reminders, fleet_accounts | Later |
 
 _Diagram: core entities · arrows run from parent to child (one to many) (see the online doc)_
 
-A job ties one customer, one mechanic, one vehicle, one service and one zone together; offers, events, quotes, reviews and all billing rows point back to it.
+A job ties one customer, one mechanic, one vehicle, one service and one zone together; offers, events, quotes and reviews point back to it.
 
 **Key relationships**
 
@@ -80,7 +108,8 @@ A job ties one customer, one mechanic, one vehicle, one service and one zone tog
 - A **job** belongs to one customer, one vehicle, one service and one zone, and gets one mechanic once accepted. A job has many offers, many status events, many media files and many quotes (the estimate, then revisions).
 - An escalated job (roadside visit that becomes a tow) creates a **child job** linked by `parent_job_id`.
 - A **quote** has many line items (visit fee, labour, parts, surcharges). Exactly one quote per job is the approved one.
-- A completed job has one **invoice**, one or more **payments**, and **ledger entries** that record commission and mechanic earnings. Payouts settle a mechanic's balance.
+- A completed job is closed by the mechanic marking the customer's direct payment received (`payment_method` cash or UPI); no money for the job passes through the app.
+- A **mechanic** has many **subscriptions** (one per paid month) and each has one or more **subscription payments**. At most one subscription is active at a time.
 - Each job can have two **reviews**: customer rates mechanic, and mechanic rates customer.
 
 ## Schema: tables, key fields and indexes
@@ -121,7 +150,7 @@ CREATE INDEX ON user_devices (user_id);
 CREATE TABLE customer_profiles (
   user_id uuid PRIMARY KEY REFERENCES users(id),
   referral_code varchar(12) UNIQUE, referred_by uuid REFERENCES users(id),
-  wallet_balance bigint NOT NULL DEFAULT 0,
+  wallet_balance bigint NOT NULL DEFAULT 0,      -- unused in the MVP (no wallet)
   rating_avg numeric(3,2) DEFAULT 0, rating_count int DEFAULT 0
 );
 
@@ -164,9 +193,10 @@ CREATE TABLE mechanic_profiles (
   active_job_id uuid,                          -- set while busy; null = free
   rating_avg numeric(3,2) DEFAULT 0, rating_count int DEFAULT 0,
   jobs_completed int DEFAULT 0, acceptance_rate numeric(5,2),
-  cash_balance_owed bigint NOT NULL DEFAULT 0   -- commission owed from cash jobs
+  subscription_active_until timestamptz          -- copy of the active subscription's ends_at; null = none
 );
 -- the matching index: only online, approved, free mechanics
+-- (matching and going online also need subscription_active_until > now(); now() can't go in a partial index)
 CREATE INDEX mech_match_gix ON mechanic_profiles USING GIST (current_location)
   WHERE is_online AND kyc_status = 'approved' AND active_job_id IS NULL;
 
@@ -204,7 +234,7 @@ CREATE TABLE mechanic_equipment (
 CREATE TABLE mechanic_bank_accounts (
   id uuid PRIMARY KEY, mechanic_id uuid NOT NULL REFERENCES users(id),
   account_holder text, account_last4 varchar(4), ifsc varchar(11), upi_id text,
-  razorpay_linked_account_id text,              -- Route linked account (acc_xxx)
+  -- upi_id is shown to the customer on the bill so they can pay the mechanic directly
   is_primary boolean DEFAULT true, verified_at timestamptz
 );
 ```
@@ -242,7 +272,7 @@ CREATE TABLE service_prices (               -- the estimate shown before booking
   visit_fee bigint NOT NULL,
   labour_min bigint NOT NULL, labour_max bigint NOT NULL,
   per_km_fee bigint DEFAULT 0,               -- towing / fuel delivery
-  commission_pct numeric(5,2) NOT NULL DEFAULT 15,
+  commission_pct numeric(5,2) NOT NULL DEFAULT 0, -- 0 under the subscription model
   UNIQUE (service_id, zone_id, vehicle_type)
 );
 
@@ -266,8 +296,8 @@ CREATE TYPE job_status AS ENUM (
   'in_diagnosis',     -- started with customer OTP
   'quote_pending',    -- revised quote sent, waiting for customer
   'in_progress',      -- quote approved, work under way
-  'completed',        -- work done, awaiting payment
-  'paid',             -- closed
+  'completed',        -- work done, customer pays the mechanic directly
+  'paid',             -- mechanic marked the payment received; closed
   'cancelled',
   'escalated'         -- converted to a tow; see child job
 );
@@ -296,7 +326,7 @@ CREATE TABLE jobs (
   cancelled_by text CHECK (cancelled_by IN ('customer','mechanic','admin','system')),
   cancel_reason text,
   final_amount bigint,                          -- copy of approved quote total
-  payment_method text CHECK (payment_method IN ('online','cash','wallet')),
+  payment_method text CHECK (payment_method IN ('cash','upi')),   -- how the customer paid the mechanic
   is_sos boolean DEFAULT false
 );
 CREATE INDEX ON jobs (customer_id, created_at DESC);
@@ -371,7 +401,55 @@ CREATE TABLE quote_items (
   hsn_sac_code varchar(8), gst_rate numeric(4,2)
 );
 CREATE INDEX ON quote_items (quote_id);
+```
 
+The bill the customer sees is built from the approved quote. There is no tax invoice per job in the MVP, because the platform doesn't collect the job's money.
+
+### Subscriptions
+
+```sql
+CREATE TABLE subscription_plans (
+  id uuid PRIMARY KEY, code text UNIQUE NOT NULL,      -- 'monthly'
+  name text NOT NULL, price bigint NOT NULL,           -- 79900 paise
+  period_days int NOT NULL DEFAULT 30,
+  is_active boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE mechanic_subscriptions (
+  id uuid PRIMARY KEY, mechanic_id uuid NOT NULL REFERENCES users(id),
+  plan_id uuid NOT NULL REFERENCES subscription_plans(id),
+  status text NOT NULL CHECK (status IN
+    ('pending_payment','paid_awaiting_kyc','active','expired','refunded')),
+  price bigint NOT NULL,                        -- copy of the plan price when bought
+  starts_at timestamptz, ends_at timestamptz,   -- set at KYC approval (first) or on payment (renewals)
+  extended_by uuid REFERENCES admin_users(id)   -- set when an admin extends it by hand
+);
+CREATE INDEX ON mechanic_subscriptions (mechanic_id, created_at DESC);
+CREATE INDEX ON mechanic_subscriptions (status, ends_at);    -- expiry and reminder sweeps
+CREATE UNIQUE INDEX one_open_subscription ON mechanic_subscriptions (mechanic_id)
+  WHERE status IN ('pending_payment','paid_awaiting_kyc');
+
+CREATE TABLE subscription_payments (
+  id uuid PRIMARY KEY,
+  subscription_id uuid NOT NULL REFERENCES mechanic_subscriptions(id),
+  mechanic_id uuid NOT NULL REFERENCES users(id),
+  amount bigint NOT NULL,
+  gateway text NOT NULL CHECK (gateway IN ('mock','razorpay')),
+  status text NOT NULL CHECK (status IN ('created','captured','failed','refunded')),
+  gateway_order_id text, gateway_payment_id text UNIQUE,
+  idempotency_key text UNIQUE NOT NULL,
+  raw_response jsonb, captured_at timestamptz
+);
+CREATE INDEX ON subscription_payments (mechanic_id, created_at DESC);
+```
+
+Capturing a payment and moving the subscription forward (`pending_payment → paid_awaiting_kyc` before KYC approval, or straight to `active` for a renewal) happen in one transaction, together with `mechanic_profiles.subscription_active_until`. KYC approval activates a `paid_awaiting_kyc` subscription in the same transaction. A sweep (BullMQ repeatable job) marks ended subscriptions `expired`, takes free mechanics offline, and sends the reminders.
+
+### Later: commission model
+
+Kept from the first design in case the platform moves to a per-job commission. Not built in the MVP.
+
+```sql
 CREATE TABLE invoices (
   id uuid PRIMARY KEY, job_id uuid NOT NULL UNIQUE REFERENCES jobs(id),
   quote_id uuid NOT NULL REFERENCES quotes(id),
@@ -380,11 +458,7 @@ CREATE TABLE invoices (
   taxable_amount bigint, cgst bigint, sgst bigint, igst bigint, total bigint NOT NULL,
   pdf_file_key text, issued_at timestamptz NOT NULL DEFAULT now()
 );
-```
 
-### Payments, ledger and payouts
-
-```sql
 CREATE TABLE payments (
   id uuid PRIMARY KEY, job_id uuid NOT NULL REFERENCES jobs(id),
   payer_id uuid NOT NULL REFERENCES users(id),
@@ -510,9 +584,9 @@ Only the backend changes a job's status, through one `JobStateMachine` service t
 | quote_pending | in_progress | Customer approves | Quote `approved`; `final_amount` set |
 | quote_pending | in_diagnosis | Customer rejects | Mechanic can re-quote or the job is cancelled with visit fee only |
 | in_progress / in_diagnosis | escalated | Mechanic or admin escalates to tow | Child towing job created with `parent_job_id`; it enters `searching` |
-| in_progress | completed | Mechanic marks done | Invoice generated; payment requested |
-| completed | paid | Payment captured or cash confirmed | Ledger entries written; mechanic freed; review prompts sent |
-| any active | cancelled | Customer, mechanic, admin or system | Cancellation fee rules applied; mechanic freed |
+| in_progress | completed | Mechanic marks done | Customer sees the bill: "Pay ₹X to the mechanic" (cash or UPI) |
+| completed | paid | Mechanic taps Payment received (cash or UPI) | `payment_method` saved; mechanic freed; review prompts sent |
+| any active | cancelled | Customer, mechanic, admin or system | Mechanic freed (no cancellation fees in the MVP) |
 
 **Why OTP is needed.** The app uses OTP in two places, and both protect money and trust.
 
@@ -610,10 +684,11 @@ apps/mobile/
 │   │   │   ├── booking/           # service picker, issue form, location, estimate
 │   │   │   ├── tracking/          # searching, live map, call/chat
 │   │   │   ├── quote-approval/
-│   │   │   ├── payment/
+│   │   │   ├── payment/           # bill: pay the mechanic directly
 │   │   │   ├── history/
 │   │   │   └── sos/
 │   │   ├── mechanic/
+│   │   │   ├── subscription/      # buy / renew ₹799, payment successful, expired
 │   │   │   ├── onboarding-kyc/
 │   │   │   ├── availability/      # online toggle + background location
 │   │   │   ├── job-requests/      # incoming offer popup + timer
@@ -630,7 +705,7 @@ apps/mobile/
 │   │   ├── socket.ts              # socket.io-client
 │   │   ├── location.ts            # foreground service / background geolocation
 │   │   ├── push.ts                # @react-native-firebase/messaging
-│   │   ├── payments.ts            # react-native-razorpay
+│   │   ├── payments.ts            # react-native-razorpay (when real subscription payments land)
 │   │   └── storage.ts             # MMKV + Keychain for tokens
 │   ├── hooks/  utils/  theme/  i18n/
 │   └── types/
@@ -639,7 +714,7 @@ apps/mobile/
 └── package.json
 ```
 
-**Key native libraries:** react-native-maps, react-native-permissions, react-native-background-geolocation (or a custom Android foreground service), @react-native-firebase/app + messaging, react-native-razorpay, react-native-config, react-native-mmkv, react-native-keychain, react-native-image-picker, react-native-audio-recorder-player, react-native-reanimated, @react-navigation/native-stack.
+**Key native libraries:** react-native-maps, react-native-permissions, react-native-background-geolocation (or a custom Android foreground service), @react-native-firebase/app + messaging, react-native-razorpay (once the mock gateway is replaced), react-native-config, react-native-mmkv, react-native-keychain, react-native-image-picker, react-native-audio-recorder-player, react-native-reanimated, @react-navigation/native-stack.
 
 ### Backend (NestJS)
 
@@ -666,10 +741,7 @@ apps/api/
 │   │   ├── matching/              # eligibility query, offer loop (BullMQ)
 │   │   ├── tracking/              # location ingest, Redis GEO, Socket gateway
 │   │   ├── quotes/
-│   │   ├── invoices/              # GST calc, PDF generation
-│   │   ├── payments/              # Razorpay orders, webhooks, Route transfers
-│   │   ├── ledger/                # earnings, commission, cash owed
-│   │   ├── payouts/
+│   │   ├── subscriptions/         # plans, purchase (mock or Razorpay order), webhook, expiry sweep
 │   │   ├── reviews/
 │   │   ├── notifications/         # FCM, SMS/WhatsApp, templates, campaigns
 │   │   ├── media/                 # S3 presigned uploads
@@ -679,7 +751,7 @@ apps/api/
 │   │   └── admin/                 # admin-only controllers, audit log
 │   │   # each module: *.module.ts, *.controller.ts, *.service.ts, dto/, entities/
 │   ├── gateways/                  # Socket.io namespaces: /customer, /mechanic, /admin
-│   └── jobs-queue/                # BullMQ processors: offer-timeout, notify, payout
+│   └── jobs-queue/                # BullMQ processors: offer-timeout, notify, subscription-expiry
 ├── test/
 └── Dockerfile
 ```
@@ -694,7 +766,7 @@ apps/admin/
 │       ├── page.tsx               # dashboard KPIs + live map
 │       ├── live-ops/  customers/  mechanics/  kyc/
 │       ├── services/  pricing/  zones/   # zones: polygon drawing on Google Maps
-│       ├── finance/  payouts/  refunds/
+│       ├── subscriptions/         # list, revenue, expiring soon, extend, refund
 │       ├── support/  reviews/  offers/  notifications/
 │       ├── reports/  settings/  admins/
 │       └── layout.tsx             # sidebar filtered by admin role
@@ -704,7 +776,7 @@ apps/admin/
 
 ## Modules and API surface
 
-The API is REST under `/v1`, split by caller: `/v1/customer/*`, `/v1/mechanic/*` and `/v1/admin/*`, each behind a role guard. Live updates go over Socket.io. Payment confirmation comes only from the Razorpay webhook, never from the app.
+The API is REST under `/v1`, split by caller: `/v1/customer/*`, `/v1/mechanic/*` and `/v1/admin/*`, each behind a role guard. Live updates go over Socket.io. A subscription payment is confirmed only by the server: the mock gateway in dev, later only the Razorpay webhook, never the app.
 
 | Module | Apps that use it | Main endpoints |
 | --- | --- | --- |
@@ -715,18 +787,19 @@ The API is REST under `/v1`, split by caller: `/v1/customer/*`, `/v1/mechanic/*`
 | Media | Customer, Mechanic | `POST /media/upload-url` (S3 presigned PUT), `POST /jobs/:id/media` |
 | Booking and jobs | Customer | `POST /customer/jobs`, `GET /customer/jobs/:id`, `POST /customer/jobs/:id/cancel`, `GET /customer/jobs?vehicle_id` (history), `POST /customer/jobs/:id/rebook`, `POST /customer/sos` |
 | Quotes | Customer, Mechanic | `POST /mechanic/jobs/:id/quotes`, `POST /customer/quotes/:id/approve`, `POST /customer/quotes/:id/reject` |
-| Payments | Customer | `POST /customer/jobs/:id/payment-order` (Razorpay order), `POST /webhooks/razorpay`, `GET /customer/jobs/:id/invoice` |
+| Subscription | Mechanic | `GET /mechanic/subscription` (plan, status, ends_at, can go online), `POST /mechanic/subscription/purchase` (mock: captured at once; Razorpay: returns an order), `POST /webhooks/razorpay` (later) |
+| Bill | Customer | `GET /customer/jobs/:id/bill` (approved quote, amount to pay, mechanic's UPI ID) |
 | Mechanic onboarding | Mechanic | `POST /mechanic/kyc/documents`, `PUT /mechanic/skills`, `PUT /mechanic/vehicle-types`, `PUT /mechanic/equipment`, `POST /mechanic/bank-account` |
 | Availability and location | Mechanic | `POST /mechanic/online`, `POST /mechanic/offline`; location via socket `mechanic:location` (HTTP fallback `POST /mechanic/location`) |
-| Job actions | Mechanic | `POST /mechanic/offers/:id/accept`, `/reject`, `POST /mechanic/jobs/:id/arrived`, `/start` (body: OTP), `/complete`, `/escalate`, `/cash-collected` |
-| Earnings | Mechanic | `GET /mechanic/earnings?period=day/week`, `GET /mechanic/ledger`, `GET /mechanic/payouts` |
+| Job actions | Mechanic | `POST /mechanic/offers/:id/accept`, `/reject`, `POST /mechanic/jobs/:id/arrived`, `/start` (body: OTP), `/complete`, `/escalate`, `/payment-received` (body: cash or upi) |
+| Earnings | Mechanic | `GET /mechanic/earnings?period=day/week` (sum of `final_amount` on paid jobs; all of it is the mechanic's) |
 | Reviews | Customer, Mechanic | `POST /jobs/:id/review` |
 | Support | Customer, Mechanic | `POST /support/tickets`, `GET /support/tickets/:id`, `POST /support/tickets/:id/messages` |
 | Offers | Customer | `GET /customer/coupons`, `POST /customer/coupons/validate` |
 | Admin: operations | Admin | `GET /admin/dashboard`, `GET /admin/jobs?status&zone`, `POST /admin/jobs/:id/reassign`, `/cancel`, `/escalate` |
 | Admin: people | Admin | `GET /admin/customers`, `POST /admin/customers/:id/block`; `GET /admin/mechanics`, `POST /admin/mechanics/:id/kyc/approve`, `/reject`, `/suspend` |
 | Admin: catalogue | Admin | CRUD `/admin/services`, `/admin/service-prices`, `/admin/surcharges`, `/admin/zones` (GeoJSON polygon) |
-| Admin: finance | Admin | `GET /admin/payments`, `POST /admin/refunds`, `GET /admin/payouts`, `POST /admin/payouts/run`, `GET /admin/cash-outstanding` |
+| Admin: subscriptions | Admin | `GET /admin/subscriptions?status`, `GET /admin/subscriptions/revenue`, `POST /admin/subscriptions/:id/extend`, `POST /admin/subscriptions/:id/refund` |
 | Admin: other | Admin | `/admin/tickets`, `/admin/reviews` (flag), `/admin/coupons`, `/admin/campaigns`, `/admin/reports/*` (CSV/Excel export), `/admin/settings`, `/admin/admins` |
 
 **Socket.io events**
@@ -745,7 +818,7 @@ Push notifications (FCM) back up every important socket event, because the app m
 
 ## Milestones
 
-The MVP follows the PDF's scope: three apps, 5 core services (tyre puncture, battery jumpstart, towing, fuel delivery, general breakdown), live tracking, quotes, online and cash payment, launching first in Surat. Week counts are my estimate for 2 to 3 developers and will move with team size.
+The MVP follows the PDF's scope: three apps, 5 core services (tyre puncture, battery jumpstart, towing, fuel delivery, general breakdown), live tracking, quotes, customers paying the mechanic directly and a ₹799/month mechanic subscription, launching first in Surat. Week counts are my estimate for 2 to 3 developers and will move with team size.
 
 _Diagram: build roadmap · 5 MVP milestones, then 2 phases (see the online doc)_
 
@@ -753,6 +826,6 @@ Each milestone ends with something you can demo end to end. Build the database a
 
 **Decisions**
 
-- **First city: Surat.** Seed data needs Surat's zone polygon (or a few zones across the city), visit fees per vehicle type, and the commission rate.
+- **First city: Surat.** Seed data needs Surat's zone polygon (or a few zones across the city), visit fees per vehicle type, and the subscription plan (₹799 / 30 days).
 - **ORM: Prisma** with PostgreSQL. The SQL schema above becomes `schema.prisma`, with PostGIS columns, partial indexes and GiST indexes added in a hand-edited migration.
 - **Database host: Neon.** Redis needs its own host, such as Upstash, since Neon only runs Postgres.

@@ -29,7 +29,7 @@ One entry per prompt from docs/PHASE_PROMPTS.md. Newest last.
 
 ## Open notes
 
-- **Cancellation fees** aren't charged yet (cancel is free at every stage); fee rules come with payments (P3.2).
+- **Payment model changed (16 Dec):** mechanics pay ₹799/month (mock payment for now, bought before KYC, 30 days from approval); customers pay the mechanic directly; no commission, payouts, ledger or cancellation fees. Docs updated; code still has the commission screens and mock checkout until P3.2 / P3.2b.
 - **Voice note upload:** the API accepts voice notes, but the app still only simulates recording (no audio library yet), so only photos are sent.
 - **BullMQ path not exercised locally:** there's no Redis on this Mac, so offer expiry runs on in-process timers (apps/api/.env has REDIS_URL empty). Test the BullMQ scheduler against Redis/Upstash before running more than one API instance.
 - **No mechanic nearby = instant no_mechanic:** if nobody qualifies at any radius, the job ends at once instead of waiting a window. Consider a short re-check before giving up once real mechanics are online.
@@ -49,7 +49,7 @@ One entry per prompt from docs/PHASE_PROMPTS.md. Newest last.
 - **Patched dependencies** (`patches/`, versions pinned): react-native-image-picker 8.3.0 reads compileSdk from the root project (RN 0.89's fbjni needs 36+); react-native-maps 1.29.11 builds its pre-generated JNI spec without `-Werror` for one deprecated fbjni overload. Drop each patch when upstream fixes it.
 - **Current location is mocked** (Adajan). GPS + permissions come with tracking.
 - **Mock visit fee** in the mechanic quote builder is ₹199; P2.1 stores the real one in the job's price snapshot (from the estimate's `priceSnapshotId`).
-- **Commission** shown on Job complete uses 15% (service_prices.commission_pct default) until pricing is wired.
+- **Commission** shown on Job complete uses 15% (service_prices.commission_pct default); goes to 0 with the subscription model (P3.2).
 
 - **Dark-mode primary contrast:** the spec puts white text on `blue-500` in dark mode (about 3.4:1), but its own rule says white text only on blue-600 or darker. Implemented as specified; needs a design call.
 - **Animations** use React Native's Animated API for now (sheet slide, skeleton pulse, toast fade, all respecting reduced motion). react-native-reanimated can come in UI.2 with the searching pulse.
@@ -70,11 +70,11 @@ One entry per prompt from docs/PHASE_PROMPTS.md. Newest last.
 - **Start-code tries are counted per API process** (in memory); move them to Redis before running several API instances.
 - **Surcharges in a quote use the low end of the range shown at booking** (chips in the builder); a free amount within the range would need an input per surcharge.
 - **Escalation picks the workshop by dragging a pin** on a map that's blank without a Maps key; a garage list or place search would be better.
-- **Visit-fee-only close cancels the job with `final_amount` = visit fee**; collecting it comes with payments (P3.2).
+- **Visit-fee-only close cancels the job with `final_amount` = visit fee**; the customer pays it to the mechanic directly (P3.2b).
 - **Full app check (10 Dec, after P3.1):** both roles were run on the phone against the real API. Customer: book → match → live tracking → arrived → start code → quote approved → in progress. Mechanic: online → offer popup → accept opens Navigate → arrive → start code → diagnosis → quote builder → rejection card → revised quote → approved. Fixed on the way: customer Profile showed the mock phone number, and the live job was listed under both "Current" and "Past" in Bookings (Current now shows the approved amount).
-- **A customer can cancel a job that is already in progress** (after approving the quote, with no charge). Decide in P3.2 whether that should be blocked or charge the approved amount.
+- **A customer can cancel a job that is already in progress** (after approving the quote, with no charge). Decide in P3.2b whether that should be blocked (no fees in the app under the subscription model).
 - **If the server takes a mechanic offline, the phone isn't told**: the app keeps showing "online" and its location service runs until it is reopened.
-- **Mechanic "Today" stats and "Mark work complete" are still mock** (earnings come in P3.3, completion in P3.2). Customer Offers tab is mock until coupons (P5.3).
+- **Mechanic "Today" stats and "Mark work complete" are still mock** (earnings come in P3.3, completion in P3.2b). Customer Offers tab is mock until coupons (P5.3).
 - **Placeholder hints are tyre-specific** on every job (diagnosis "Tube torn…", part "Tube 90/100-10").
 - **UI/UX redesign (10 Dec):** new look from the user's references: Plus Jakarta Sans (replaces Karla), azure primary `#1E63E9`, navy ink text, sunny accent, pastel tones per service, soft top glow on every screen, 24-radius cards, pill buttons and chips, floating rounded tab bar, light mode by default. Redesigned customer and mechanic home; every other screen restyled through the shared components. Checked on the phone for both roles (home, offer popup, navigate, profile, booking steps, searching, assigned, tracking, quote, bookings, offers). Admin got the new font and palette only; its pages weren't redesigned, and pages past the login weren't checked (they need the admin password).
 - **Admin restyle (10 Dec):** admin panel brought into the new style: light by default (dark kept behind `data-theme="dark"`), soft glow background, split login card, floating rounded sidebar with icons and pill active state, top bar with admin pill and round log-out, pastel KPI tiles, 24-radius cards/tables with soft shadows, pill buttons. Only the login page was checked in the browser; the dashboard pages behind the login were not viewed (user skipped the check).

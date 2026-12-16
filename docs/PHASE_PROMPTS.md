@@ -192,7 +192,9 @@ Done when: full flow searching → accepted → arrived → in_diagnosis works a
 
 ---
 
-## Phase 3 — Quotes, payments, ledger (weeks 8–9)
+## Phase 3 — Quotes, subscription, closing a job (weeks 8–9)
+
+Payment model (decided 2026-12-16): mechanics pay ₹799/month; customers pay the mechanic directly; no commission. See "Business model and payments" in docs/ARCHITECTURE.md.
 
 ### P3.1 Revised quote
 ```
@@ -203,20 +205,37 @@ creates a child towing job linked by parent_job_id.
 Done when: approve, reject and escalate paths all work with tests.
 ```
 
-### P3.2 Payments (Razorpay Route) and cash
+### P3.2 Mechanic subscription (mock payment)
 ```
-Complete job → payment request. Online: create Razorpay order with Route transfer to the mechanic's linked account
-minus commission; react-native-razorpay checkout; confirm ONLY via verified webhook (idempotent). Cash: mechanic marks
-cash collected → commission recorded as cash_commission_due. Write ledger_entries for every movement. Job → paid.
-Done when: test-mode online payment and cash both close a job with correct ledger rows (unit-tested).
+Read the "Business model and payments" section of docs/ARCHITECTURE.md. API subscriptions module: subscription_plans
+(seed 'monthly' ₹799 = 79900 paise, 30 days), mechanic_subscriptions, subscription_payments and
+mechanic_profiles.subscription_active_until per the schema. GET /v1/mechanic/subscription; POST
+/v1/mechanic/subscription/purchase: with SUBSCRIPTION_PAYMENT_MODE=mock (refused in production) record a captured
+'mock' payment at once (idempotency key). First purchase before KYC → paid_awaiting_kyc; KYC approval activates it for
+30 days from approval in the same transaction; renewal while active adds 30 days to ends_at, after expiry starts now.
+Going online and matching require an active subscription; expiry sweep marks expired, takes free mechanics offline,
+pushes reminders 3 days and 1 day before; a job in progress always finishes. Set commission to 0 everywhere
+(offer earning = full amount). Admin endpoints: list, revenue, extend (audit log).
+Mobile: after phone verification a new mechanic sees "Buy subscription – ₹799/month" → loading → "Payment successful"
+→ KYC → under review. Home and the online slide show the plan and end date; expired → "Renew – ₹799" screen.
+Done when: unit tests cover the subscription dates and states; e2e: buy → KYC approve → active → online; expired →
+can't go online; on the phone a new mechanic goes buy → success → KYC → under review.
+```
+
+### P3.2b Closing a job: customer pays the mechanic directly
+```
+Customer bill (GET /v1/customer/jobs/:id/bill): approved total and "Pay ₹X to the mechanic", with the mechanic's UPI ID.
+Mechanic: POST /v1/mechanic/jobs/:id/payment-received {method: cash|upi} → completed → paid through JobStateMachine,
+mechanic freed. Remove commission, cash owed, payouts and online checkout from the app screens. No cancellation fees.
+Done when: a job goes in_progress → completed → paid on the phone with the bill and Payment received.
 ```
 
 ### P3.3 Invoices, earnings, reviews
 ```
-Generate GST invoice PDF per paid job (sequential number per financial year), downloadable in the app.
-Mechanic earnings screen: today/week totals, commission, cash owed, payout history (from ledger).
+No GST invoice per job (the platform doesn't collect the job's money); the bill screen is the customer's record.
+Mechanic earnings screen: today/week totals from paid jobs' final_amount (all of it is the mechanic's), cash vs UPI.
 Two-way ratings after payment; update rating_avg. Service history per vehicle + Rebook.
-Done when: a completed job shows invoice, earnings and both reviews.
+Done when: a paid job shows the bill, earnings and both reviews.
 ```
 
 ---
@@ -233,7 +252,7 @@ Done when: I can watch and reassign a live job from the admin panel.
 
 ### P4.2 Finance, support, reviews, notifications, reports
 ```
-Finance: payments, refunds (Razorpay refund API), payouts run (weekly, nets cash commission owed), cash outstanding.
+Subscriptions: list by status, monthly revenue, expiring soon, extend by hand, refund (for a rejected KYC; Razorpay refund API once real payments exist).
 Support tickets with messages and quote disputes. Reviews moderation (flag low-rated mechanics). Push/SMS campaigns.
 Reports: jobs by service/zone/time, revenue, mechanic utilisation, CSV/Excel export. Settings and admin roles.
 Done when: each page works with role restrictions (ops, support, finance, super_admin).
@@ -242,7 +261,7 @@ Done when: each page works with role restrictions (ops, support, finance, super_
 ### P4.3 Hardening and release
 ```
 Add: Sentry (mobile + api + admin), request logging, rate limits, helmet, input validation audit, DB backup check on Neon,
-crash-free error boundaries, offline handling in mobile. Write e2e tests for the full booking → paid flow.
+crash-free error boundaries, offline handling in mobile. Write e2e tests for the full booking → paid flow. Replace the mock subscription gateway with Razorpay (order + verified webhook) and check Google Play's payments policy for in-app subscriptions first.
 Set up GitHub Actions: lint, typecheck, test, Android release build (signed AAB). Production env checklist.
 Done when: CI is green and the signed Garage AAB is built.
 ```
