@@ -5,7 +5,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ApiError } from '@garage/api-client';
 import { MapPin, Siren } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { MechanicStackParamList } from '../../../../app/navigation/types';
 import { NumberPlate } from '../../../../components/NumberPlate';
@@ -212,6 +212,7 @@ export function IncomingOfferScreen() {
         </>
       }
     >
+      <StatusBar barStyle="light-content" />
       <View style={[styles.alert, { backgroundColor: colors.accent }]}>
         <Siren size={16} color={colors.onAccent} />
         <Text variant="label" color="onAccent">
