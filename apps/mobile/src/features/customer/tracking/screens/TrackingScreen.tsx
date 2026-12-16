@@ -2,7 +2,7 @@ import { formatPaise, type Job, JobStatus, jobStatusLabel } from '@garage/shared
 import { space } from '@garage/ui-tokens';
 import { useState } from 'react';
 import { Linking, Share, StyleSheet, View } from 'react-native';
-import { EtaGauge } from '../../../../components/EtaGauge';
+import { arrivalProgress, EtaGauge } from '../../../../components/EtaGauge';
 import { JobMap } from '../../../../components/JobMap';
 import { JobProgressGauge } from '../../../../components/JobProgressGauge';
 import { MechanicCard } from '../../../../components/MechanicCard';
@@ -41,22 +41,11 @@ const mechanicPoint = (job: Job) => {
 
 const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`);
 
-/** Farthest distance seen per job while en route: where the needle starts. */
-const startDistance = new Map<string, number>();
-
-/** 0..1 of the way from where the mechanic accepted to the customer, from the distances seen. */
-function arrivalProgress(job: Job | null | undefined) {
-  if (!job || job.status !== JobStatus.Accepted || job.distanceM == null) return 0;
-  const start = Math.max(startDistance.get(job.id) ?? 0, job.distanceM, 1);
-  startDistance.set(job.id, start);
-  return 1 - job.distanceM / start;
-}
-
 export function TrackingScreen() {
   const { data: job } = useFollowJobStatus();
   const [cancelOpen, setCancelOpen] = useState(false);
   const [sosOpen, setSosOpen] = useState(false);
-  const progress = arrivalProgress(job);
+  const progress = job?.status === JobStatus.Accepted ? arrivalProgress(job.id, job.distanceM) : 0;
 
   if (!job) {
     return (

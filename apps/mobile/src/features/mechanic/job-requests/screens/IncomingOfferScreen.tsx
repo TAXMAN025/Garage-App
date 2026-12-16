@@ -3,16 +3,17 @@ import { radius, space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ApiError } from '@garage/api-client';
-import { MapPin } from 'lucide-react-native';
+import { MapPin, Siren } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import type { MechanicStackParamList } from '../../../../app/navigation/types';
+import { NumberPlate } from '../../../../components/NumberPlate';
 import { serviceIcons } from '../../../../components/ServiceIcon';
-import { Button, Card, QueryState, Screen, Text, useToast } from '../../../../components/ui';
+import { Button, QueryState, Screen, Text, useToast } from '../../../../components/ui';
 import { LIVE_JOB_ID, useJobSimulator } from '../../../../mocks';
 import { useTheme } from '../../../../theme';
-import { formatPlate, vehicleTypeLabel } from '../../../customer/vehicles/labels';
+import { vehicleTypeLabel } from '../../../customer/vehicles/labels';
 import { isLive } from '../../../../services/dataSource';
 import { queryKeys } from '../../../../services/queryKeys';
 import { useQueryClient } from '@tanstack/react-query';
@@ -43,7 +44,7 @@ function CountdownRing({ seconds, total }: { seconds: number; total: number }) {
           cx={RING / 2}
           cy={RING / 2}
           r={R}
-          stroke={colors.border}
+          stroke={colors.bgInverseRaised}
           strokeWidth={STROKE}
           fill="none"
         />
@@ -51,7 +52,7 @@ function CountdownRing({ seconds, total }: { seconds: number; total: number }) {
           cx={RING / 2}
           cy={RING / 2}
           r={R}
-          stroke={colors.primary}
+          stroke={colors.accent}
           strokeWidth={STROKE}
           fill="none"
           strokeLinecap="round"
@@ -61,10 +62,10 @@ function CountdownRing({ seconds, total }: { seconds: number; total: number }) {
         />
       </Svg>
       <View style={styles.ringLabel}>
-        <Text variant="display" tabular testID="offer-seconds">
+        <Text variant="hero" color="inverse" tabular testID="offer-seconds">
           {seconds}
         </Text>
-        <Text variant="caption" color="secondary">
+        <Text variant="overline" color="inverseSecondary">
           seconds
         </Text>
       </View>
@@ -187,11 +188,13 @@ export function IncomingOfferScreen() {
     <Screen
       testID="screen-IncomingOffer"
       safeTop
+      background={colors.bgInverse}
       footer={
         <>
           <Button
             testID="offer-accept"
             label="Accept job"
+            variant="accent"
             onPress={accept}
             disabled={!offer.data || answering !== null}
             loading={answering === 'accept'}
@@ -199,7 +202,7 @@ export function IncomingOfferScreen() {
           <Button
             testID="offer-reject"
             label="Reject"
-            variant="ghost"
+            variant="ghostInverse"
             disabled={answering !== null}
             loading={answering === 'reject'}
             onPress={() =>
@@ -209,32 +212,50 @@ export function IncomingOfferScreen() {
         </>
       }
     >
-      <Text variant="overline" color="secondary" align="center">
-        New job request
-      </Text>
+      <View style={[styles.alert, { backgroundColor: colors.accent }]}>
+        <Siren size={16} color={colors.onAccent} />
+        <Text variant="label" color="onAccent">
+          New job request
+        </Text>
+      </View>
       <CountdownRing seconds={left} total={ringTotal} />
       <QueryState query={offer} skeletonRows={2} testID="offer">
         {(o) => {
-          if (!o) return <Text align="center">No offer</Text>;
+          if (!o) {
+            return (
+              <Text color="inverse" align="center">
+                No offer
+              </Text>
+            );
+          }
           const Icon = serviceIcons[o.job.service.code];
           return (
             <>
               <View style={styles.earning}>
-                <Text color="secondary">You earn</Text>
-                <Text variant="display" tabular testID="offer-earning">
+                <Text variant="overline" color="inverseSecondary">
+                  You earn
+                </Text>
+                <Text variant="hero" color="accent" tabular testID="offer-earning">
                   {formatPaise(o.estEarning)}
                 </Text>
               </View>
-              <Card style={styles.card}>
+              <View style={[styles.card, { backgroundColor: colors.bgInverseRaised }]}>
                 <View style={styles.row}>
-                  <Icon size={24} color={colors.primary} />
-                  <Text variant="h3">{o.job.service.name}</Text>
+                  <View style={[styles.icon, { backgroundColor: colors.accent }]}>
+                    <Icon size={22} color={colors.onAccent} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text variant="h2" color="inverse">
+                      {o.job.service.name}
+                    </Text>
+                    <Text variant="caption" color="inverseSecondary">
+                      {o.job.vehicle.brand} {o.job.vehicle.model} ·{' '}
+                      {vehicleTypeLabel[o.job.vehicle.type]}
+                    </Text>
+                  </View>
                 </View>
-                <Text color="secondary">
-                  {o.job.vehicle.brand} {o.job.vehicle.model} ·{' '}
-                  {vehicleTypeLabel[o.job.vehicle.type]} · {formatPlate(o.job.vehicle.plateNumber)}
-                </Text>
-                {o.job.issueText ? <Text>“{o.job.issueText}”</Text> : null}
+                <NumberPlate plate={o.job.vehicle.plateNumber} />
+                {o.job.issueText ? <Text color="inverse">“{o.job.issueText}”</Text> : null}
                 {o.photoUrls.length ? (
                   <ScrollView
                     horizontal
@@ -251,13 +272,16 @@ export function IncomingOfferScreen() {
                     ))}
                   </ScrollView>
                 ) : null}
-                <View style={styles.row}>
-                  <MapPin size={18} color={colors.primary} />
-                  <Text style={styles.flex}>
-                    {(o.distanceM / 1000).toFixed(1)} km · {o.job.pickup.address}
+                <View style={[styles.distance, { backgroundColor: colors.bgInverse }]}>
+                  <MapPin size={18} color={colors.accent} />
+                  <Text variant="h3" color="accent">
+                    {(o.distanceM / 1000).toFixed(1)} km
+                  </Text>
+                  <Text color="inverseSecondary" style={styles.flex} numberOfLines={2}>
+                    {o.job.pickup.address}
                   </Text>
                 </View>
-              </Card>
+              </View>
             </>
           );
         }}
@@ -277,8 +301,31 @@ const styles = StyleSheet.create({
   },
   ringLabel: { position: 'absolute', alignItems: 'center' },
   earning: { alignItems: 'center', gap: space[1] },
-  card: { gap: space[2] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  card: { gap: space[3], padding: space[5], borderRadius: radius.xl },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  icon: {
+    width: 44,
+    height: 44,
+    borderRadius: radius.sm + 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  alert: {
+    alignSelf: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    paddingHorizontal: space[4],
+    paddingVertical: space[2],
+    borderRadius: radius.full,
+  },
+  distance: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[2],
+    padding: space[3],
+    borderRadius: radius.md,
+  },
   photos: { gap: space[2] },
   photo: { width: 96, height: 96, borderRadius: radius.md },
 });

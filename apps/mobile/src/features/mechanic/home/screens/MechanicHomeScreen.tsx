@@ -1,15 +1,16 @@
 import { formatPaise } from '@garage/shared-types';
-import { radius, space, tones } from '@garage/ui-tokens';
+import { radius, space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { Bell, ChevronRight, Radar } from 'lucide-react-native';
-import { useEffect } from 'react';
-import { StyleSheet, Switch, View } from 'react-native';
+import { Bell, ChevronRight, MapPin } from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import type { MechanicStackParamList } from '../../../../app/navigation/types';
-import { PulseRing } from '../../../../components/PulseRing';
+import { NumberPlate } from '../../../../components/NumberPlate';
+import { SlideToConfirm } from '../../../../components/SlideToConfirm';
 import {
   Avatar,
-  Card,
+  Button,
   IconButton,
   QueryState,
   Screen,
@@ -17,7 +18,7 @@ import {
   Text,
 } from '../../../../components/ui';
 import { useMockSettings } from '../../../../mocks';
-import { shadow, useTheme } from '../../../../theme';
+import { useReducedMotion, useTheme } from '../../../../theme';
 import { useAuthStore } from '../../../auth/store';
 import { mechanicRoutesForStatus } from '../../active-job/liveRoutes';
 import { useMechanicActiveJob } from '../../active-job/useMechanicJob';
@@ -27,6 +28,111 @@ import { useEarnings } from '../../earnings/api';
 
 const AUTO_OFFER_MS = 6000;
 
+/** Lime dot with a ring pulsing out of it, like a radar ping (steady with reduced motion). */
+function RadarDot() {
+  const { colors } = useTheme();
+  const reduced = useReducedMotion();
+  const [t] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    if (reduced) return;
+    const loop = Animated.loop(
+      Animated.timing(t, { toValue: 1, duration: 1600, useNativeDriver: true }),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduced, t]);
+  return (
+    <View style={styles.radar} accessibilityElementsHidden>
+      <Animated.View
+        style={[
+          styles.radarRing,
+          {
+            borderColor: colors.accent,
+            opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }),
+            transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.6, 2.2] }) }],
+          },
+        ]}
+      />
+      <View style={[styles.radarDot, { backgroundColor: colors.accent }]} />
+    </View>
+  );
+}
+
+/** Black duty card: off duty → slide to go online; on duty → radar + go offline. */
+function DutyCard({
+  isOnline,
+  busy,
+  hasJob,
+  onToggle,
+}: {
+  isOnline: boolean;
+  busy: boolean;
+  hasJob: boolean;
+  onToggle: (on: boolean) => void;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View testID="online-card" style={[styles.duty, { backgroundColor: colors.bgInverse }]}>
+      <View style={styles.dutyTop}>
+        <View style={[styles.chip, { backgroundColor: colors.bgInverseRaised }]}>
+          <View
+            style={[
+              styles.dot,
+              { backgroundColor: isOnline ? colors.accent : colors.textInverseSecondary },
+            ]}
+          />
+          <Text variant="label" color="inverse">
+            {isOnline ? 'On duty' : 'Off duty'}
+          </Text>
+        </View>
+        <View style={[styles.chip, { backgroundColor: colors.bgInverseRaised }]}>
+          <MapPin size={14} color={colors.accent} />
+          <Text variant="label" color="inverse">
+            {isOnline ? 'Location shared' : 'Location private'}
+          </Text>
+        </View>
+      </View>
+      <Text variant="hero" color="inverse">
+        {isOnline ? "You're live." : 'Ready to'}
+        {'\n'}
+        <Text variant="hero" color="accent">
+          {isOnline ? 'Jobs incoming.' : 'roll out?'}
+        </Text>
+      </Text>
+      {isOnline ? (
+        <>
+          {!hasJob ? (
+            <View style={styles.looking}>
+              <RadarDot />
+              <Text color="inverse">Looking for jobs near you…</Text>
+            </View>
+          ) : null}
+          <Button
+            testID="online-off"
+            label="Go offline"
+            variant="ghostInverse"
+            loading={busy}
+            onPress={() => onToggle(false)}
+          />
+        </>
+      ) : (
+        <>
+          <Text color="inverseSecondary">
+            Go online to get job requests nearby. Your location is shared only while you're online.
+          </Text>
+          <SlideToConfirm
+            testID="online-toggle"
+            label="Slide to go online"
+            tone="light"
+            loading={busy}
+            onConfirm={() => onToggle(true)}
+          />
+        </>
+      )}
+    </View>
+  );
+}
+
 export function MechanicHomeScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<MechanicStackParamList>>();
   const name = useAuthStore((s) => s.session?.name ?? '');
@@ -35,8 +141,6 @@ export function MechanicHomeScreen() {
   const earnings = useEarnings('day');
   const active = useMechanicActiveJob();
   const { colors } = useTheme();
-  const { scheme } = useTheme();
-  const tile = (t: keyof typeof tones) => (scheme === 'dark' ? colors.bgCard : tones[t].bg);
   const job =
     active.data && mechanicRoutesForStatus[active.data.status].length ? active.data : null;
 
@@ -50,23 +154,13 @@ export function MechanicHomeScreen() {
   return (
     <Screen testID="screen-MechanicHome" safeTop>
       <View style={styles.header}>
-        <View
-          style={[styles.hello, { backgroundColor: colors.bgCard }, shadow('card', colors.shadow)]}
-        >
+        <View style={[styles.hello, { backgroundColor: colors.bgCard }]}>
           <Avatar name={name || 'Mechanic'} size={40} />
           <View>
             <Text variant="bodyStrong">{name ? name.split(' ')[0] : 'Hello'}</Text>
-            <View style={styles.statusLine}>
-              <View
-                style={[
-                  styles.dot,
-                  { backgroundColor: isOnline ? colors.success : colors.textSecondary },
-                ]}
-              />
-              <Text variant="caption" color="secondary">
-                {isOnline ? 'Online' : 'Offline'}
-              </Text>
-            </View>
+            <Text variant="caption" color="secondary">
+              {isOnline ? 'Online' : 'Offline'}
+            </Text>
           </View>
         </View>
         <View style={styles.flex} />
@@ -76,101 +170,80 @@ export function MechanicHomeScreen() {
           onPress={() => navigation.navigate('Notifications')}
         />
       </View>
-      <Text variant="display">
-        {isOnline ? "You're online" : "You're offline"}
-        {'\n'}
-        <Text variant="display" color="brand">
-          {isOnline ? "we'll ping you for jobs." : 'ready when you are.'}
-        </Text>
-      </Text>
-      <Card
-        testID="online-card"
-        style={[
-          styles.toggle,
-          isOnline && { backgroundColor: colors.primary, ...shadow('float', colors.primary) },
-        ]}
-      >
-        <View style={styles.flex}>
-          <Text variant="h3" color={isOnline ? 'onPrimary' : 'primary'}>
-            {isOnline ? 'Receiving jobs' : 'Go online to get jobs'}
-          </Text>
-          <Text variant="caption" color={isOnline ? 'onPrimary' : 'secondary'}>
-            {isOnline
-              ? 'Your location is shared while online.'
-              : 'Location is not shared while offline.'}
-          </Text>
-        </View>
-        <Switch
-          testID="online-toggle"
-          accessibilityLabel="Online"
-          value={isOnline}
-          disabled={busy}
-          onValueChange={(on) => void toggle(on)}
-          trackColor={{ true: colors.accent, false: colors.border }}
-          thumbColor={colors.bgCard}
-          style={styles.switch}
-        />
-      </Card>
+
+      <DutyCard isOnline={isOnline} busy={busy} hasJob={!!job} onToggle={(on) => void toggle(on)} />
+
       {job ? (
-        <Card
+        <Pressable
           testID="mechanic-active-job"
+          accessibilityRole="button"
           onPress={() =>
             navigation.navigate(mechanicRoutesForStatus[job.status][0] ?? 'JobNavigate', {
               jobId: job.id,
             })
           }
-          style={[styles.row, { borderColor: colors.primary, borderWidth: 2 }]}
+          style={({ pressed }) => [
+            styles.jobCard,
+            { backgroundColor: colors.bgCard, borderColor: colors.textPrimary },
+            pressed && styles.pressed,
+          ]}
         >
-          <View style={styles.flex}>
-            <StatusPill status={job.status} />
+          <View style={styles.jobText}>
+            <View style={styles.jobTop}>
+              <StatusPill status={job.status} />
+              <NumberPlate plate={job.vehicle.plateNumber} size="sm" />
+            </View>
             <Text variant="h2">{job.service.name}</Text>
-            <Text color="secondary">{job.pickup.address}</Text>
+            <Text color="secondary" numberOfLines={2}>
+              {job.pickup.address}
+            </Text>
           </View>
-          <View style={[styles.go, { backgroundColor: colors.primary }]}>
-            <ChevronRight size={22} color={colors.textOnPrimary} />
+          <View style={[styles.go, { backgroundColor: colors.bgInverse }]}>
+            <ChevronRight size={22} color={colors.accent} />
           </View>
-        </Card>
-      ) : isOnline ? (
-        <View style={styles.waiting}>
-          <PulseRing>
-            <Radar size={36} color={colors.textOnPrimary} />
-          </PulseRing>
-          <Text color="secondary" align="center">
-            Looking for jobs near you…
-          </Text>
-        </View>
+        </Pressable>
       ) : null}
+
       <Text variant="h2">Today</Text>
       <QueryState query={earnings} skeletonRows={1} testID="today">
         {(e) => (
           <View style={styles.stats}>
-            <Card style={[styles.stat, { backgroundColor: tile('lime') }]}>
-              <Text variant="caption" color="secondary">
+            <View style={[styles.stat, { backgroundColor: colors.accent }]}>
+              <Text variant="overline" color="onAccent">
                 Earned
               </Text>
-              <Text variant="h1" tabular testID="today-net">
+              <Text variant="display" color="onAccent" tabular testID="today-net">
                 {formatPaise(e.net)}
               </Text>
-            </Card>
-            <Card style={[styles.stat, { backgroundColor: tile('paper') }]}>
-              <Text variant="caption" color="secondary">
+            </View>
+            <View style={[styles.stat, { backgroundColor: colors.bgCard }]}>
+              <Text variant="overline" color="secondary">
                 Jobs
               </Text>
-              <Text variant="h1" tabular>
+              <Text variant="display" tabular>
                 {e.jobs}
               </Text>
-            </Card>
-            <Card
-              style={[styles.stat, styles.wide, { backgroundColor: tile('paper') }]}
+            </View>
+            <Pressable
+              accessibilityRole="button"
               onPress={() => navigation.navigate('MechanicTabs', { screen: 'MechanicEarnings' })}
+              style={({ pressed }) => [
+                styles.stat,
+                styles.wide,
+                { backgroundColor: colors.bgInverse },
+                pressed && styles.pressed,
+              ]}
             >
-              <Text variant="caption" color="secondary">
-                Cash commission owed
-              </Text>
-              <Text variant="h3" tabular color={e.cashOwed ? 'warning' : 'primary'}>
-                {formatPaise(e.cashOwed)}
-              </Text>
-            </Card>
+              <View style={styles.flex}>
+                <Text variant="overline" color="inverseSecondary">
+                  Cash commission owed
+                </Text>
+                <Text variant="h2" color={e.cashOwed ? 'accent' : 'inverse'} tabular>
+                  {formatPaise(e.cashOwed)}
+                </Text>
+              </View>
+              <ChevronRight size={22} color={colors.accent} />
+            </Pressable>
           </View>
         )}
       </QueryState>
@@ -190,20 +263,57 @@ const styles = StyleSheet.create({
     paddingRight: space[5],
     borderRadius: radius.full,
   },
-  statusLine: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
+  duty: { borderRadius: radius.xl, padding: space[5], gap: space[4] },
+  dutyTop: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[1] + 2,
+    paddingHorizontal: space[3],
+    paddingVertical: space[1] + 2,
+    borderRadius: radius.full,
+  },
   dot: { width: 8, height: 8, borderRadius: radius.full },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: space[3], paddingVertical: space[5] },
+  looking: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
+  radar: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  radarRing: {
+    position: 'absolute',
+    width: 28,
+    height: 28,
+    borderRadius: radius.full,
+    borderWidth: 2,
+  },
+  radarDot: { width: 12, height: 12, borderRadius: radius.full },
+  jobCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    padding: space[4],
+    borderRadius: radius.lg,
+    borderWidth: 2,
+  },
+  jobText: { flex: 1, gap: space[1] },
+  jobTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: space[2],
+  },
   go: {
-    width: 44,
-    height: 44,
+    width: 48,
+    height: 48,
     borderRadius: radius.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  switch: { transform: [{ scale: 1.3 }] },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space[3] },
-  waiting: { alignItems: 'center', gap: space[2] },
+  pressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
   stats: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
-  stat: { flexGrow: 1, flexBasis: '40%', gap: space[1], shadowOpacity: 0, elevation: 0 },
-  wide: { flexBasis: '100%' },
+  stat: {
+    flexGrow: 1,
+    flexBasis: '40%',
+    gap: space[1],
+    padding: space[4],
+    borderRadius: radius.lg,
+  },
+  wide: { flexBasis: '100%', flexDirection: 'row', alignItems: 'center' },
 });

@@ -9,6 +9,7 @@ import {
   CircleCheck,
   Hourglass,
   ImagePlus,
+  MapPin,
   Navigation,
   Phone,
   Plus,
@@ -20,7 +21,10 @@ import { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, StyleSheet, View } from 'react-native';
 import { launchCamera, launchImageLibrary } from 'react-native-image-picker';
 import type { MechanicStackParamList } from '../../../../app/navigation/types';
+import { arrivalProgress, EtaGauge } from '../../../../components/EtaGauge';
 import { JobMap } from '../../../../components/JobMap';
+import { JobProgressGauge } from '../../../../components/JobProgressGauge';
+import { NumberPlate } from '../../../../components/NumberPlate';
 import { MoneyRow } from '../../../../components/MoneyRow';
 import { PulseRing } from '../../../../components/PulseRing';
 import {
@@ -42,7 +46,6 @@ import { env } from '../../../../config/env';
 import { isLive } from '../../../../services/dataSource';
 import { queryKeys } from '../../../../services/queryKeys';
 import { useTheme } from '../../../../theme';
-import { formatPlate } from '../../../customer/vehicles/labels';
 import { buildQuote, type PartLine, rupeesInputToPaise, useQuoteDraft } from '../quoteDraft';
 import { useAvailability } from '../../availability';
 import { MOCK_MECHANIC_POINT } from '../../dispatch/DispatchController';
@@ -52,22 +55,32 @@ import { advanceJob, invalidateMechanicJob, useFollowMechanicJob } from '../useM
 
 type Nav = NativeStackNavigationProp<MechanicStackParamList>;
 
+/** Black job card (service, vehicle, plate) with the fuel-gauge progress under it. */
 function JobHeader() {
   const { data: job } = useFollowMechanicJob();
-  if (!job) return <Skeleton height={72} radius={12} />;
+  const { colors } = useTheme();
+  if (!job) return <Skeleton height={140} radius={32} />;
   return (
-    <Card style={styles.header}>
-      <View style={styles.row}>
-        <StatusPill status={job.status} />
-        <Text variant="caption" color="secondary">
-          {job.code}
+    <>
+      <View testID="job-header" style={[styles.header, { backgroundColor: colors.bgInverse }]}>
+        <View style={styles.row}>
+          <Text variant="overline" color="inverseSecondary">
+            Job card · {job.code}
+          </Text>
+          <StatusPill status={job.status} />
+        </View>
+        <Text variant="h1" color="inverse">
+          {job.service.name}
         </Text>
+        <View style={styles.row}>
+          <Text color="inverseSecondary" style={styles.flex} numberOfLines={1}>
+            {job.vehicle.brand} {job.vehicle.model} · {job.customer.name}
+          </Text>
+          <NumberPlate plate={job.vehicle.plateNumber} size="sm" />
+        </View>
       </View>
-      <Text variant="h3">{job.service.name}</Text>
-      <Text color="secondary">
-        {job.vehicle.brand} {job.vehicle.model} · {formatPlate(job.vehicle.plateNumber)}
-      </Text>
-    </Card>
+      <JobProgressGauge status={job.status} />
+    </>
   );
 }
 
@@ -138,6 +151,7 @@ function PhotoStrip({
 // ── Navigate to customer ─────────────────────────────────────────────────────
 export function JobNavigateScreen() {
   const { data: job } = useFollowMechanicJob();
+  const { colors } = useTheme();
   const live = isLive('dispatch');
   const qc = useQueryClient();
   const toast = useToast();
@@ -205,16 +219,28 @@ export function JobNavigateScreen() {
       }
     >
       <JobHeader />
-      {job ? <JobMap pickup={job.pickup.location} mechanic={me} height={260} /> : null}
-      <Text variant="bodyStrong">{job?.pickup.address}</Text>
+      {job ? (
+        <EtaGauge
+          minutes={job.etaMinutes}
+          progress={arrivalProgress(job.id, job.distanceM)}
+          caption="The needle moves to Here as you get closer to the customer."
+        />
+      ) : null}
       {job?.distanceM != null ? (
-        <Text color="secondary" testID="navigate-distance">
-          {job.distanceM >= 1000
-            ? `${(job.distanceM / 1000).toFixed(1)} km away`
-            : `${job.distanceM} m away`}
-          {job.etaMinutes ? ` · about ${job.etaMinutes} min` : ''}
+        <Text variant="label" color="secondary" align="center" testID="navigate-distance">
+          {job.etaMinutes != null ? 'MIN TO CUSTOMER · ' : ''}
+          {job.distanceM >= 1000 ? `${(job.distanceM / 1000).toFixed(1)} KM` : `${job.distanceM} M`}
         </Text>
       ) : null}
+      <View style={[styles.pickup, { backgroundColor: colors.bgCard }]}>
+        <View style={[styles.pin, { backgroundColor: colors.bgInverse }]}>
+          <MapPin size={18} color={colors.accent} />
+        </View>
+        <Text variant="bodyStrong" style={styles.flex}>
+          {job?.pickup.address}
+        </Text>
+      </View>
+      {job ? <JobMap pickup={job.pickup.location} mechanic={me} height={200} /> : null}
       {job?.issueText ? <Text color="secondary">“{job.issueText}”</Text> : null}
       <View style={styles.row}>
         <Button
@@ -639,6 +665,7 @@ export function JobAwaitingApprovalScreen() {
 // ── In progress ──────────────────────────────────────────────────────────────
 export function JobInProgressScreen() {
   const [photos, setPhotos] = useState<{ uri: string }[]>([]);
+  const { colors } = useTheme();
   const { data: job } = useFollowMechanicJob();
   const [towOpen, setTowOpen] = useState(false);
   return (
@@ -653,12 +680,17 @@ export function JobInProgressScreen() {
       }
     >
       <JobHeader />
-      <Card variant="tint">
-        <Text>Approved quote</Text>
-        <Text variant="h1" tabular>
+      <View style={[styles.amount, { backgroundColor: colors.accent }]}>
+        <Text variant="overline" color="onAccent">
+          Approved quote
+        </Text>
+        <Text variant="hero" color="onAccent" tabular>
           {job?.finalAmount ? formatPaise(job.finalAmount) : '—'}
         </Text>
-      </Card>
+        <Text variant="caption" color="onAccent">
+          Do only the approved work. Anything extra needs a new quote.
+        </Text>
+      </View>
       <Text variant="bodyStrong">Completion photos (optional)</Text>
       <PhotoStrip photos={photos} onChange={setPhotos} />
       {isLive('dispatch') && job ? (
@@ -694,16 +726,33 @@ export function JobCompleteScreen() {
       }
     >
       <View style={styles.hero}>
-        <CircleCheck size={56} color={colors.success} />
-        <Text variant="h1">Job complete</Text>
+        <View style={[styles.done, { backgroundColor: colors.accent }]}>
+          <CircleCheck size={44} color={colors.onAccent} />
+        </View>
+        <Text variant="display">Job complete</Text>
       </View>
       {job?.finalAmount ? (
-        <Card style={styles.lines}>
-          <MoneyRow label="Customer pays" amount={job.finalAmount} />
-          <MoneyRow label="Garage commission (15%)" amount={commission} negative />
-          <Divider />
-          <MoneyRow label="You earn" amount={job.finalAmount - commission} strong />
-        </Card>
+        <View style={[styles.earn, { backgroundColor: colors.bgInverse }]}>
+          <Text variant="overline" color="inverseSecondary">
+            You earn
+          </Text>
+          <Text variant="hero" color="accent" tabular>
+            {formatPaise(job.finalAmount - commission)}
+          </Text>
+          <View style={[styles.rule, { backgroundColor: colors.bgInverseRaised }]} />
+          <View style={styles.row}>
+            <Text color="inverseSecondary">Customer pays</Text>
+            <Text variant="bodyStrong" color="inverse" tabular>
+              {formatPaise(job.finalAmount)}
+            </Text>
+          </View>
+          <View style={styles.row}>
+            <Text color="inverseSecondary">Garage commission (15%)</Text>
+            <Text variant="bodyStrong" color="inverse" tabular>
+              − {formatPaise(commission)}
+            </Text>
+          </View>
+        </View>
       ) : null}
     </Screen>
   );
@@ -778,7 +827,31 @@ export function JobCollectPaymentScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   flex2: { flex: 2 },
-  header: { gap: space[1] },
+  header: { gap: space[2], padding: space[5], borderRadius: radius.xl },
+  pickup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space[3],
+    padding: space[4],
+    borderRadius: radius.lg,
+  },
+  pin: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.sm + 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  amount: { borderRadius: radius.lg, padding: space[5], gap: space[1] },
+  done: {
+    width: 88,
+    height: 88,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  earn: { borderRadius: radius.xl, padding: space[5], gap: space[2] },
+  rule: { height: 1, marginVertical: space[1] },
   row: {
     flexDirection: 'row',
     alignItems: 'center',

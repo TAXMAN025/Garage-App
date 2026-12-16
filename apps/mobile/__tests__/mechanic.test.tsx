@@ -106,7 +106,12 @@ describe('mechanic job', () => {
     useAuthStore.getState().signIn(mockAccounts.mechanicApproved);
     await render(<App />);
 
-    await fireEvent(await screen.findByTestId('online-toggle'), 'valueChange', true);
+    // Going online is a slide; assistive tech (and this test) activates it directly.
+    await act(async () => {
+      fireEvent(await screen.findByTestId('online-toggle'), 'accessibilityAction', {
+        nativeEvent: { actionName: 'activate' },
+      });
+    });
     expect(useAvailability.getState().isOnline).toBe(true);
     expect(await screen.findByText('Looking for jobs near you…')).toBeTruthy();
 

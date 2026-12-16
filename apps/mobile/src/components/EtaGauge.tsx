@@ -26,6 +26,17 @@ const NEEDLE = 104;
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
+/** Farthest distance seen per job while en route: where the needle starts. */
+const startDistance = new Map<string, number>();
+
+/** 0..1 of the way from where the mechanic accepted to the pickup, from the distances seen. */
+export function arrivalProgress(jobId: string | undefined, distanceM: number | null | undefined) {
+  if (!jobId || distanceM == null) return 0;
+  const start = Math.max(startDistance.get(jobId) ?? 0, distanceM, 1);
+  startDistance.set(jobId, start);
+  return 1 - distanceM / start;
+}
+
 /**
  * Speedometer for the arrival time. The needle and the black arc sweep from FAR to HERE as
  * the mechanic gets closer (`progress` 0..1); the minutes roll like an odometer.

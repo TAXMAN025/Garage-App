@@ -1,4 +1,4 @@
-import { space } from '@garage/ui-tokens';
+import { radius, space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -12,7 +12,8 @@ import {
 } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
 import type { MechanicStackParamList } from '../../../../app/navigation/types';
-import { Avatar, Button, ListRow, Screen, Text } from '../../../../components/ui';
+import { ProCard } from '../../../../components/ProCard';
+import { Button, ListRow, Screen, Skeleton, Text } from '../../../../components/ui';
 import { useAuthStore } from '../../../auth/store';
 import { vehicleTypeLabel } from '../../../customer/vehicles/labels';
 import { useAvailability } from '../../availability';
@@ -29,24 +30,33 @@ export function MechanicProfileScreen() {
 
   return (
     <Screen testID="screen-MechanicProfile" safeTop>
-      <View style={styles.head}>
-        <Avatar name={p?.name ?? 'Mechanic'} size={72} />
-        <View style={styles.flex}>
-          <Text variant="h1">{p?.name ?? '…'}</Text>
-          {p ? (
-            <Text color="secondary">
-              <Star size={14} color={colors.mark} fill={colors.mark} /> {p.ratingAvg.toFixed(1)} ·{' '}
-              {p.jobsCompleted} jobs · {Math.round(p.acceptanceRate * 100)}% accepted
-            </Text>
-          ) : null}
-          {p ? (
-            <Text variant="caption" color="secondary">
-              {p.skills.map((s) => s.name).join(', ')} ·{' '}
-              {p.vehicleTypes.map((t) => vehicleTypeLabel[t]).join(', ')}
-            </Text>
-          ) : null}
-        </View>
-      </View>
+      <Text variant="h1">Your profile</Text>
+      {p ? (
+        <ProCard mechanic={p} flip={false} plateLabel="Your bike" testID="mechanic-pro-card">
+          <View style={styles.chips}>
+            {p.skills.map((sk) => (
+              <View key={sk.id} style={[styles.chip, { borderColor: colors.accent }]}>
+                <Text variant="label" color="accent">
+                  {sk.name}
+                </Text>
+              </View>
+            ))}
+            {p.vehicleTypes.map((t) => (
+              <View key={t} style={[styles.chip, { borderColor: colors.bgInverseRaised }]}>
+                <Text variant="label" color="inverse">
+                  {vehicleTypeLabel[t]}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Text variant="caption" color="inverseSecondary">
+            {Math.round(p.acceptanceRate * 100)}% of offers accepted
+            {p.homeArea ? ` · works from ${p.homeArea}` : ''}
+          </Text>
+        </ProCard>
+      ) : (
+        <Skeleton height={240} radius={32} />
+      )}
       <ListRow
         icon={UserRound}
         title="Edit profile"
@@ -86,6 +96,11 @@ export function MechanicProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1, gap: 2 },
-  head: { flexDirection: 'row', alignItems: 'center', gap: space[4], paddingBottom: space[2] },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  chip: {
+    paddingHorizontal: space[3],
+    paddingVertical: space[1] + 2,
+    borderRadius: radius.full,
+    borderWidth: 1.5,
+  },
 });

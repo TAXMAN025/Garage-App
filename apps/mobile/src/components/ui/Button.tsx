@@ -12,7 +12,15 @@ import { shadow, useTheme } from '../../theme';
 import { Text, type TextColor } from './Text';
 
 /** primary = black pill, lime label; accent = lime pill, black label (the one big CTA). */
-export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger' | 'dangerSoft';
+export type ButtonVariant =
+  | 'primary'
+  | 'accent'
+  | 'secondary'
+  | 'ghost'
+  /** Ghost on a black surface: white label. */
+  | 'ghostInverse'
+  | 'danger'
+  | 'dangerSoft';
 
 export interface ButtonProps {
   label: string;
@@ -92,6 +100,12 @@ export function Button({
           },
           text: 'primary',
           fg: colors.textPrimary,
+        };
+      case 'ghostInverse':
+        return {
+          container: { backgroundColor: pressed ? colors.bgInverseRaised : 'transparent' },
+          text: 'inverse',
+          fg: colors.textInverse,
         };
       case 'ghost':
         return {

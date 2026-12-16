@@ -1,7 +1,7 @@
 import type { MechanicSummary } from '@garage/shared-types';
 import { radius, space } from '@garage/ui-tokens';
 import { Phone, ShieldCheck } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -73,11 +73,17 @@ export function ProCard({
   mechanic,
   onCall,
   flip = true,
+  plateLabel = 'Coming on',
+  children,
   testID = 'pro-card',
 }: {
   mechanic: MechanicSummary;
   onCall?: () => void;
   flip?: boolean;
+  /** Label next to the bike's plate ("Coming on" for customers, "Your bike" on the profile). */
+  plateLabel?: string;
+  /** Extra rows at the bottom of the card (e.g. skills on the mechanic's own profile). */
+  children?: ReactNode;
   testID?: string;
 }) {
   const { colors } = useTheme();
@@ -158,12 +164,13 @@ export function ProCard({
           <View style={[styles.rule, { backgroundColor: colors.bgInverseRaised }]} />
           <View style={styles.plateRow}>
             <Text variant="caption" color="inverseSecondary">
-              Coming on
+              {plateLabel}
             </Text>
             <NumberPlate plate={mechanic.vehicleNumber} testID="mechanic-plate" />
           </View>
         </>
       ) : null}
+      {children}
     </Animated.View>
   );
 }
