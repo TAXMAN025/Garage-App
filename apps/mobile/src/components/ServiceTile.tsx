@@ -1,11 +1,11 @@
 import { formatPaise, type Service } from '@garage/shared-types';
 import { iconSize, radius, serviceTones, space, tones } from '@garage/ui-tokens';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { shadow, useTheme } from '../theme';
+import { useTheme } from '../theme';
 import { serviceIcons } from './ServiceIcon';
 import { Text } from './ui';
 
-/** Service tile: pastel tone per service, icon in a white bubble, name and "from ₹299". */
+/** Service tile: paper-grey (one lime) tile, lime icon in a black square, name and "from ₹299". */
 export function ServiceTile({
   service,
   onPress,
@@ -20,7 +20,7 @@ export function ServiceTile({
 }) {
   const { colors, scheme } = useTheme();
   const Icon = serviceIcons[service.code];
-  const tone = tones[serviceTones[service.code] ?? 'blue'];
+  const tone = tones[serviceTones[service.code] ?? 'paper'];
   const bg = scheme === 'dark' ? colors.bgCard : tone.bg;
   return (
     <Pressable
@@ -37,14 +37,16 @@ export function ServiceTile({
         pressed && styles.pressed,
       ]}
     >
-      <View
-        style={[styles.icon, { backgroundColor: colors.bgCard }, shadow('card', colors.shadow)]}
-      >
-        <Icon size={iconSize.tile} color={tone.fg} />
+      <View style={[styles.icon, { backgroundColor: colors.bgInverse }]}>
+        <Icon size={iconSize.default} color={colors.accent} />
       </View>
       <View style={wide ? styles.wideText : styles.text}>
         <Text variant="h3">{service.name}</Text>
-        <Text variant="caption" color="secondary" tabular>
+        <Text
+          variant="caption"
+          color={scheme === 'dark' || tone.bg === colors.bgCard ? 'secondary' : 'onAccent'}
+          tabular
+        >
           from {formatPaise(service.fromPrice)}
         </Text>
       </View>
@@ -64,16 +66,16 @@ const styles = StyleSheet.create({
     gap: space[4],
     padding: space[4],
     borderRadius: radius.lg,
-    minHeight: 150,
+    minHeight: 132,
     justifyContent: 'space-between',
   },
   wide: { flexBasis: '100%', minHeight: 0, flexDirection: 'row', alignItems: 'center' },
   text: { gap: 2 },
   wideText: { flex: 1, gap: 2 },
   icon: {
-    width: 58,
-    height: 58,
-    borderRadius: radius.full,
+    width: 44,
+    height: 44,
+    borderRadius: radius.sm + 4,
     alignItems: 'center',
     justifyContent: 'center',
   },

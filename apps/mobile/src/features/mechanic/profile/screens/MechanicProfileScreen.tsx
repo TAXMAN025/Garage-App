@@ -1,4 +1,4 @@
-import { colors as palette, space } from '@garage/ui-tokens';
+import { space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import {
@@ -17,6 +17,7 @@ import { useAuthStore } from '../../../auth/store';
 import { vehicleTypeLabel } from '../../../customer/vehicles/labels';
 import { useAvailability } from '../../availability';
 import { useMechanicProfile } from '../api';
+import { useTheme } from '../../../../theme';
 
 export function MechanicProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<MechanicStackParamList>>();
@@ -24,6 +25,7 @@ export function MechanicProfileScreen() {
   const setOnline = useAvailability((s) => s.setOnline);
   const profile = useMechanicProfile();
   const p = profile.data;
+  const { colors } = useTheme();
 
   return (
     <Screen testID="screen-MechanicProfile" safeTop>
@@ -33,9 +35,8 @@ export function MechanicProfileScreen() {
           <Text variant="h1">{p?.name ?? '…'}</Text>
           {p ? (
             <Text color="secondary">
-              <Star size={14} color={palette.sun[500]} fill={palette.sun[500]} />{' '}
-              {p.ratingAvg.toFixed(1)} · {p.jobsCompleted} jobs ·{' '}
-              {Math.round(p.acceptanceRate * 100)}% accepted
+              <Star size={14} color={colors.mark} fill={colors.mark} /> {p.ratingAvg.toFixed(1)} ·{' '}
+              {p.jobsCompleted} jobs · {Math.round(p.acceptanceRate * 100)}% accepted
             </Text>
           ) : null}
           {p ? (

@@ -26,8 +26,8 @@ export function EmptyState({
   testID,
 }: EmptyStateProps) {
   const { colors, scheme } = useTheme();
-  const outer = scheme === 'dark' ? palette.blue[800] : palette.blue[100];
-  const inner = scheme === 'dark' ? palette.blue[700] : palette.blue[200];
+  const outer = scheme === 'dark' ? palette.ink[800] : palette.lime[100];
+  const inner = scheme === 'dark' ? palette.ink[700] : palette.lime[500];
 
   return (
     <View testID={testID} style={styles.wrapper}>

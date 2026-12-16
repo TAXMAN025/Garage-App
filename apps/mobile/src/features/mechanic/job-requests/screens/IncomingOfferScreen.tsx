@@ -1,5 +1,5 @@
 import { formatPaise, JobStatus } from '@garage/shared-types';
-import { colors as palette, radius, space } from '@garage/ui-tokens';
+import { radius, space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { ApiError } from '@garage/api-client';
@@ -51,7 +51,7 @@ function CountdownRing({ seconds, total }: { seconds: number; total: number }) {
           cx={RING / 2}
           cy={RING / 2}
           r={R}
-          stroke={palette.blue[500]}
+          stroke={colors.primary}
           strokeWidth={STROKE}
           fill="none"
           strokeLinecap="round"
@@ -75,6 +75,7 @@ function CountdownRing({ seconds, total }: { seconds: number; total: number }) {
 /** Full-screen job offer: earnings, distance, 45 s to accept. */
 export function IncomingOfferScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<MechanicStackParamList>>();
+  const { colors } = useTheme();
   const offer = useIncomingOffer();
   const startBooking = useJobSimulator((s) => s.startBooking);
   const setStatus = useJobSimulator((s) => s.setStatus);
@@ -226,7 +227,7 @@ export function IncomingOfferScreen() {
               </View>
               <Card style={styles.card}>
                 <View style={styles.row}>
-                  <Icon size={24} color={palette.blue[500]} />
+                  <Icon size={24} color={colors.primary} />
                   <Text variant="h3">{o.job.service.name}</Text>
                 </View>
                 <Text color="secondary">
@@ -251,7 +252,7 @@ export function IncomingOfferScreen() {
                   </ScrollView>
                 ) : null}
                 <View style={styles.row}>
-                  <MapPin size={18} color={palette.blue[500]} />
+                  <MapPin size={18} color={colors.primary} />
                   <Text style={styles.flex}>
                     {(o.distanceM / 1000).toFixed(1)} km · {o.job.pickup.address}
                   </Text>

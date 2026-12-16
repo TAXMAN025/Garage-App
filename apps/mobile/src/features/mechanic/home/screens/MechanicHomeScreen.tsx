@@ -144,7 +144,7 @@ export function MechanicHomeScreen() {
       <QueryState query={earnings} skeletonRows={1} testID="today">
         {(e) => (
           <View style={styles.stats}>
-            <Card style={[styles.stat, { backgroundColor: tile('sun') }]}>
+            <Card style={[styles.stat, { backgroundColor: tile('lime') }]}>
               <Text variant="caption" color="secondary">
                 Earned
               </Text>
@@ -152,7 +152,7 @@ export function MechanicHomeScreen() {
                 {formatPaise(e.net)}
               </Text>
             </Card>
-            <Card style={[styles.stat, { backgroundColor: tile('blue') }]}>
+            <Card style={[styles.stat, { backgroundColor: tile('paper') }]}>
               <Text variant="caption" color="secondary">
                 Jobs
               </Text>
@@ -161,7 +161,7 @@ export function MechanicHomeScreen() {
               </Text>
             </Card>
             <Card
-              style={[styles.stat, styles.wide, { backgroundColor: tile('peach') }]}
+              style={[styles.stat, styles.wide, { backgroundColor: tile('paper') }]}
               onPress={() => navigation.navigate('MechanicTabs', { screen: 'MechanicEarnings' })}
             >
               <Text variant="caption" color="secondary">

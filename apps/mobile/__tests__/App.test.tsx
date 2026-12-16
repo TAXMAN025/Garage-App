@@ -121,8 +121,14 @@ describe('customer journey (mock data)', () => {
     // Revised quote → approve
     await act(async () => useJobSimulator.getState().setStatus(JobStatus.QuotePending));
     expect(await screen.findByTestId('screen-QuoteApproval')).toBeTruthy();
-    expect(await screen.findByText('₹549')).toBeTruthy();
-    await press('quote-approve');
+    // The total rolls up to the quoted amount; screen readers get it as one label.
+    expect(await screen.findByLabelText('₹549', {}, { timeout: 3000 })).toBeTruthy();
+    // Approve is a slide; assistive tech (and this test) activates it directly.
+    await act(async () => {
+      fireEvent(await screen.findByTestId('quote-approve'), 'accessibilityAction', {
+        nativeEvent: { actionName: 'activate' },
+      });
+    });
     expect(await screen.findByTestId('screen-Tracking')).toBeTruthy();
     expect(useJobSimulator.getState().status).toBe(JobStatus.InProgress);
 
@@ -183,5 +189,6 @@ describe('every screen is reachable', () => {
       });
       expect(await screen.findByTestId(`screen-${entry.name}`)).toBeTruthy();
     }
-  });
+    // Walks every screen of a stack; the animated tracking and quote screens need the headroom.
+  }, 20000);
 });

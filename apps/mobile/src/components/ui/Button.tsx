@@ -11,7 +11,8 @@ import {
 import { shadow, useTheme } from '../../theme';
 import { Text, type TextColor } from './Text';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'dangerSoft';
+/** primary = black pill, lime label; accent = lime pill, black label (the one big CTA). */
+export type ButtonVariant = 'primary' | 'accent' | 'secondary' | 'ghost' | 'danger' | 'dangerSoft';
 
 export interface ButtonProps {
   label: string;
@@ -55,14 +56,23 @@ export function Button({
           text: 'onPrimary',
           fg: colors.textOnPrimary,
         };
+      case 'accent':
+        return {
+          container: {
+            backgroundColor: inactive ? colors.primaryDisabled : colors.accent,
+            opacity: pressed ? 0.85 : 1,
+          },
+          text: 'onAccent',
+          fg: colors.onAccent,
+        };
       case 'danger':
         return {
           container: {
             backgroundColor: colors.danger,
             opacity: inactive ? 0.5 : pressed ? 0.85 : 1,
           },
-          text: 'onPrimary',
-          fg: colors.textOnPrimary,
+          text: 'inverse',
+          fg: colors.textInverse,
         };
       case 'dangerSoft':
         return {
@@ -76,9 +86,9 @@ export function Button({
       case 'secondary':
         return {
           container: {
-            backgroundColor: pressed ? colors.bgTint : colors.bgCard,
-            borderWidth: 1,
-            borderColor: colors.border,
+            backgroundColor: pressed ? colors.bgCard : colors.bgScreen,
+            borderWidth: 2,
+            borderColor: colors.textPrimary,
           },
           text: 'primary',
           fg: colors.textPrimary,
@@ -86,8 +96,8 @@ export function Button({
       case 'ghost':
         return {
           container: { backgroundColor: pressed ? colors.bgTint : 'transparent' },
-          text: 'brand',
-          fg: colors.primary,
+          text: 'primary',
+          fg: colors.textPrimary,
         };
     }
   };
@@ -104,6 +114,7 @@ export function Button({
         !block && styles.inline,
         palette(pressed).container,
         variant !== 'primary' &&
+          variant !== 'accent' &&
           variant !== 'danger' &&
           variant !== 'dangerSoft' &&
           inactive &&

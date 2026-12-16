@@ -31,8 +31,8 @@ describe('Text', () => {
       </Providers>,
     );
     const style = flat(screen.getByText('₹1,250').props.style);
-    expect(style.fontFamily).toBe(fonts.bold);
-    expect(style.fontSize).toBe(32);
+    expect(style.fontFamily).toBe(fonts.display);
+    expect(style.fontSize).toBe(34);
     expect(style.fontVariant).toEqual(['tabular-nums']);
     expect(style.fontWeight).toBeUndefined();
   });

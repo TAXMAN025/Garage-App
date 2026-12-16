@@ -1,4 +1,4 @@
-import { colors as palette, layout, space } from '@garage/ui-tokens';
+import { layout, space } from '@garage/ui-tokens';
 import { CommonActions, useNavigation } from '@react-navigation/native';
 import { Star } from 'lucide-react-native';
 import { useState } from 'react';
@@ -76,8 +76,8 @@ export function RateMechanicScreen() {
           >
             <Star
               size={40}
-              color={n <= stars ? palette.sun[500] : colors.border}
-              fill={n <= stars ? palette.sun[500] : 'transparent'}
+              color={n <= stars ? colors.mark : colors.border}
+              fill={n <= stars ? colors.mark : 'transparent'}
             />
           </Pressable>
         ))}

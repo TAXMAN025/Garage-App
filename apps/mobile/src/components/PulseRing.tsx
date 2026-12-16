@@ -14,7 +14,7 @@ import Animated, {
 
 const SIZE = 220;
 
-/** Searching animation: rings pulsing from blue-500 to blue-200. Static with reduced motion. */
+/** Searching animation: black rings pulsing out over the lime search screen. Static with reduced motion. */
 export function PulseRing({ children }: { children: ReactNode }) {
   const reduced = useReducedMotion();
   const t = useSharedValue(0);
@@ -39,9 +39,9 @@ export function PulseRing({ children }: { children: ReactNode }) {
 
   return (
     <View testID="pulse-ring" style={styles.wrap}>
-      <Animated.View style={[styles.ring, { backgroundColor: palette.blue[500] }, ring]} />
-      <View style={[styles.ring, styles.halo, { backgroundColor: palette.blue[200] }]} />
-      <View style={[styles.core, { backgroundColor: palette.blue[600] }]}>{children}</View>
+      <Animated.View style={[styles.ring, { backgroundColor: palette.ink[950] }, ring]} />
+      <View style={[styles.ring, styles.halo, { backgroundColor: palette.lime[300] }]} />
+      <View style={[styles.core, { backgroundColor: palette.ink[950] }]}>{children}</View>
     </View>
   );
 }

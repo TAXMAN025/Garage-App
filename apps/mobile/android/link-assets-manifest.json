@@ -2,20 +2,28 @@
   "migIndex": 1,
   "data": [
     {
-      "path": "src/assets/fonts/PlusJakartaSans-Bold.ttf",
-      "sha1": "725f9514c93b5356230588f805f771d2c8381487"
+      "path": "src/assets/fonts/Inter-Bold.ttf",
+      "sha1": "b7ab5dc5e8d605338223de7a8ffe3ebea409d3bc"
     },
     {
-      "path": "src/assets/fonts/PlusJakartaSans-Medium.ttf",
-      "sha1": "a76cf945a2ffeff98027dfd401b656c6273bff46"
+      "path": "src/assets/fonts/Inter-Medium.ttf",
+      "sha1": "78f01e4f13a7da5c283f4d0b5d36dc489eb5ab73"
     },
     {
-      "path": "src/assets/fonts/PlusJakartaSans-Regular.ttf",
-      "sha1": "39007600414c4de958463f14eb3f59d775621303"
+      "path": "src/assets/fonts/Inter-Regular.ttf",
+      "sha1": "78eae8a823f461192b4df2d67d7eaa818cf09b5a"
     },
     {
-      "path": "src/assets/fonts/PlusJakartaSans-SemiBold.ttf",
-      "sha1": "24953bebc61acd5caa5be521dd319772444f8b24"
+      "path": "src/assets/fonts/Inter-SemiBold.ttf",
+      "sha1": "1048573ec372a0c4a60bd3d5b3ab3b82bc3973da"
+    },
+    {
+      "path": "src/assets/fonts/SpaceGrotesk-Bold.ttf",
+      "sha1": "a9c030e3ebcd8ce7284f8382da8590609f1803c4"
+    },
+    {
+      "path": "src/assets/fonts/SpaceGrotesk-Medium.ttf",
+      "sha1": "cf888825e5dc27fb90422350958924f6048381b5"
     }
   ]
 }

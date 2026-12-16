@@ -30,8 +30,8 @@ export function ListRow({ title, subtitle, icon: Icon, right, onPress, testID }:
       ]}
     >
       {Icon ? (
-        <View style={[styles.icon, { backgroundColor: colors.bgTint }]}>
-          <Icon size={iconSize.inline} color={colors.primary} />
+        <View style={[styles.icon, { backgroundColor: colors.bgInverse }]}>
+          <Icon size={iconSize.inline} color={colors.accent} />
         </View>
       ) : null}
       <View style={styles.text}>

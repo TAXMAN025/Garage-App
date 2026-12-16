@@ -3,15 +3,15 @@ import { componentSize, fonts, radius, space, type SemanticColors } from '@garag
 import type { EdgeInsets } from 'react-native-safe-area-context';
 import { shadow } from '../../theme';
 
-/** Floating, rounded tab bar that sits above the screen with a soft shadow. */
+/** Floating black pill tab bar; the active tab glows lime. */
 export function floatingTabBar(
   colors: SemanticColors,
   insets: EdgeInsets,
 ): BottomTabNavigationOptions {
   return {
     headerShown: false,
-    tabBarActiveTintColor: colors.primary,
-    tabBarInactiveTintColor: colors.textSecondary,
+    tabBarActiveTintColor: colors.tabActive,
+    tabBarInactiveTintColor: colors.tabInactive,
     tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 11 },
     tabBarItemStyle: { paddingVertical: space[2] },
     tabBarStyle: {

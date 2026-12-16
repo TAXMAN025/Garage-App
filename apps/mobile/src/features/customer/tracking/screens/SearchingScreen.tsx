@@ -1,8 +1,8 @@
 import { JobStatus } from '@garage/shared-types';
-import { space } from '@garage/ui-tokens';
+import { radius, space } from '@garage/ui-tokens';
 import { Search, SearchX } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
-import { Linking, StyleSheet } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import { PulseRing } from '../../../../components/PulseRing';
 import { Button, Card, EmptyState, Screen, Text } from '../../../../components/ui';
 import { useTheme } from '../../../../theme';
@@ -47,28 +47,36 @@ export function SearchingScreen() {
   return (
     <Screen
       testID="screen-Searching"
+      background={colors.accent}
       footer={
         <Button
           testID="searching-cancel"
           label="Cancel"
-          variant="ghost"
+          variant="primary"
           onPress={() => setCancelOpen(true)}
         />
       }
     >
       <PulseRing>
-        <Search size={36} color={colors.textOnPrimary} />
+        <Search size={36} color={colors.accent} />
       </PulseRing>
-      <Text variant="h1" align="center">
-        Finding a mechanic near you
+      {job ? (
+        <View style={[styles.code, { backgroundColor: colors.bgInverse }]}>
+          <Text variant="label" color="accent" tabular>
+            Searching · {job.code}
+          </Text>
+        </View>
+      ) : null}
+      <Text variant="display" color="onAccent" align="center">
+        Pinging mechanics{'\n'}near you
       </Text>
-      <Text color="secondary" align="center">
+      <Text color="onAccent" align="center">
         {waitingLong
           ? "Still looking. We'll keep asking mechanics as they come online and alert you the moment one accepts."
           : "We're asking the nearest mechanics who can fix this. Usually under a minute."}
       </Text>
       {job ? (
-        <Card style={styles.card}>
+        <Card style={[styles.card, { backgroundColor: colors.bgScreen }]}>
           <Text variant="h3">{job.service.name}</Text>
           <Text color="secondary">{job.pickup.address}</Text>
           <Text variant="caption" color="secondary" tabular testID="searching-job-code">
@@ -83,4 +91,12 @@ export function SearchingScreen() {
   );
 }
 
-const styles = StyleSheet.create({ card: { gap: space[1] } });
+const styles = StyleSheet.create({
+  card: { gap: space[1] },
+  code: {
+    alignSelf: 'center',
+    paddingHorizontal: space[3] + 2,
+    paddingVertical: space[2],
+    borderRadius: radius.full,
+  },
+});

@@ -30,7 +30,7 @@ export function JobMap({ pickup, mechanic, onPickupChange, height = 240, style }
       >
         <Marker
           coordinate={toLatLng(pickup)}
-          pinColor={palette.blue[600]}
+          pinColor={palette.lime[500]}
           title="Pickup"
           draggable={!!onPickupChange}
           onDragEnd={(e) =>
@@ -42,10 +42,10 @@ export function JobMap({ pickup, mechanic, onPickupChange, height = 240, style }
         />
         {mechanic ? (
           <>
-            <Marker coordinate={toLatLng(mechanic)} pinColor={palette.blue[900]} title="Mechanic" />
+            <Marker coordinate={toLatLng(mechanic)} pinColor={palette.plate} title="Mechanic" />
             <Polyline
               coordinates={[toLatLng(mechanic), toLatLng(pickup)]}
-              strokeColor={palette.blue[500]}
+              strokeColor={palette.ink[950]}
               strokeWidth={5}
             />
           </>

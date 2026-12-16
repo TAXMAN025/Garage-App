@@ -16,6 +16,8 @@ export interface ScreenProps {
   safeTop?: boolean;
   scroll?: boolean;
   contentStyle?: ViewStyle;
+  /** Full-screen colour instead of bgScreen (e.g. the lime search screen). */
+  background?: string;
   testID?: string;
 }
 
@@ -28,6 +30,7 @@ export function Screen({
   contentStyle,
   testID,
   glow = true,
+  background,
 }: ScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -58,14 +61,14 @@ export function Screen({
       testID={testID}
       style={[
         styles.flex,
-        { backgroundColor: colors.bgScreen },
+        { backgroundColor: background ?? colors.bgScreen },
         safeTop && { paddingTop: insets.top },
       ]}
       // Edge-to-edge Android no longer resizes the window for the keyboard, so pad on both.
       behavior="padding"
       keyboardVerticalOffset={headerHeight}
     >
-      {glow ? <Backdrop /> : null}
+      {glow && !background ? <Backdrop /> : null}
       {body}
       {footer ? (
         <View
@@ -73,7 +76,7 @@ export function Screen({
             styles.footer,
             {
               paddingBottom: insets.bottom + space[3],
-              backgroundColor: colors.bgScreen,
+              backgroundColor: background ?? colors.bgScreen,
             },
           ]}
         >

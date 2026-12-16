@@ -5,8 +5,8 @@ import { shadow, useTheme } from '../../theme';
 
 export interface CardProps {
   children: ReactNode;
-  /** `tint` = blue-100 info surface; `selected` = chosen option. */
-  variant?: 'default' | 'tint' | 'selected';
+  /** `tint` = lime info surface; `selected` = chosen option; `inverse` = black hero card. */
+  variant?: 'default' | 'tint' | 'selected' | 'inverse';
   onPress?: () => void;
   style?: StyleProp<ViewStyle>;
   testID?: string;
@@ -17,14 +17,16 @@ export function Card({ children, variant = 'default', onPress, style, testID }: 
   const surface: ViewStyle =
     variant === 'tint'
       ? { backgroundColor: colors.bgTint }
-      : variant === 'selected'
-        ? {
-            backgroundColor: colors.bgCard,
-            borderColor: colors.primary,
-            borderWidth: 2,
-            ...shadow('card', colors.shadow),
-          }
-        : { backgroundColor: colors.bgCard, ...shadow('card', colors.shadow) };
+      : variant === 'inverse'
+        ? { backgroundColor: colors.bgInverse, borderRadius: radius.xl }
+        : variant === 'selected'
+          ? {
+              backgroundColor: colors.bgCard,
+              borderColor: colors.primary,
+              borderWidth: 2,
+              ...shadow('card', colors.shadow),
+            }
+          : { backgroundColor: colors.bgCard, ...shadow('card', colors.shadow) };
 
   if (!onPress) {
     return (

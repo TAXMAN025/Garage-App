@@ -1,45 +1,33 @@
 import { radius, space } from '@garage/ui-tokens';
 import { StyleSheet, View } from 'react-native';
-import { Card, Text } from '../../../components/ui';
+import { NumberPlate } from '../../../components/NumberPlate';
+import { Text } from '../../../components/ui';
 import { useTheme } from '../../../theme';
 
 /** 4-digit code the customer reads out when the mechanic arrives; it starts the job. */
 export function StartCodeCard({ code }: { code: string }) {
   const { colors } = useTheme();
   return (
-    <Card variant="tint" testID="start-code" style={styles.card}>
-      <Text variant="overline" color="secondary">
-        Start code
-      </Text>
-      <View style={styles.digits}>
-        {code.split('').map((d, i) => (
-          <View
-            key={i}
-            style={[styles.digit, { backgroundColor: colors.bgCard, borderColor: colors.border }]}
-          >
-            <Text variant="display" tabular>
-              {d}
-            </Text>
-          </View>
-        ))}
+    <View testID="start-code" style={[styles.card, { backgroundColor: colors.accent }]}>
+      <View style={styles.head}>
+        <Text variant="h2" color="onAccent">
+          Start code
+        </Text>
+        <Text variant="caption" color="onAccent">
+          Show it on arrival
+        </Text>
       </View>
-      <Text color="secondary">
+      <NumberPlate text={code} size="lg" style={styles.plate} testID="start-code-plate" />
+      <Text variant="caption" color="onAccent">
         Share this only when the mechanic is with you. It confirms they arrived and lets the work
         start.
       </Text>
-    </Card>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: space[3] },
-  digits: { flexDirection: 'row', gap: space[2] },
-  digit: {
-    width: 56,
-    height: 64,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  card: { borderRadius: radius.lg, padding: space[5], gap: space[3] },
+  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  plate: { alignSelf: 'center' },
 });

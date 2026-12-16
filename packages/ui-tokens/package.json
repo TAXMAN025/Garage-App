@@ -2,7 +2,7 @@
   "name": "@garage/ui-tokens",
   "version": "0.0.0",
   "private": true,
-  "description": "Design tokens (Plus Jakarta Sans + azure palette) from docs/DESIGN_SYSTEM.md",
+  "description": "Design tokens (Space Grotesk + Inter, ink and lime palette) from docs/DESIGN_SYSTEM.md",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "react-native": "./src/index.ts",

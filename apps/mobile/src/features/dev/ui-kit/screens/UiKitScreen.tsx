@@ -1,5 +1,5 @@
 import { JobStatus } from '@garage/shared-types';
-import { layout, space, typography, type TypographyVariant } from '@garage/ui-tokens';
+import { fonts, layout, space, typography, type TypographyVariant } from '@garage/ui-tokens';
 import { Phone, Wrench } from 'lucide-react-native';
 import { type ReactNode, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
@@ -16,7 +16,27 @@ import {
   Text,
   useToast,
 } from '../../../../components/ui';
+import { EtaGauge } from '../../../../components/EtaGauge';
+import { JobProgressGauge } from '../../../../components/JobProgressGauge';
+import { MechanicCard } from '../../../../components/MechanicCard';
+import { NumberPlate } from '../../../../components/NumberPlate';
+import { ProCard } from '../../../../components/ProCard';
+import { SlideToConfirm } from '../../../../components/SlideToConfirm';
+import { WaitChecklist } from '../../../../components/WaitChecklist';
+import { StartCodeCard } from '../../../customer/tracking/StartCodeCard';
 import { type SchemeOverride, useTheme } from '../../../../theme';
+
+/** Sample mechanic for the gallery only (dev screen, never shown to customers). */
+const sampleMechanic = {
+  id: 'ui-kit',
+  name: 'Sample Mechanic',
+  avatarUrl: null,
+  ratingAvg: 4.8,
+  ratingCount: 42,
+  jobsCompleted: 120,
+  vehicleNumber: 'GJ05KM4821',
+  maskedPhone: '+91 90000 00000',
+};
 
 const schemes: { value: SchemeOverride; label: string }[] = [
   { value: null, label: 'System' },
@@ -44,6 +64,7 @@ export function UiKitScreen() {
   const [phone, setPhone] = useState('');
   const [sheet, setSheet] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [eta, setEta] = useState(9);
 
   return (
     <ScrollView
@@ -51,6 +72,34 @@ export function UiKitScreen() {
       style={{ backgroundColor: colors.bgScreen }}
       contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space[8] }]}
     >
+      <Section title="Direction C · signature pieces">
+        <NumberPlate plate="GJ05AB1234" size="sm" />
+        <NumberPlate plate="GJ05KM4821" />
+        <StartCodeCard code="4827" />
+        <EtaGauge minutes={eta} progress={(9 - eta) / 8} caption="Sample gauge" />
+        <View style={styles.row}>
+          <Button label="Closer" block={false} onPress={() => setEta((e) => Math.max(1, e - 1))} />
+          <Button label="Reset" variant="secondary" block={false} onPress={() => setEta(9)} />
+        </View>
+        <JobProgressGauge status={JobStatus.Accepted} />
+        <WaitChecklist />
+        <ProCard mechanic={sampleMechanic} onCall={() => toast.show('Call')} />
+        <MechanicCard
+          mechanic={sampleMechanic}
+          note="Start code 4827"
+          onCall={() => toast.show('Call')}
+        />
+        <SlideToConfirm
+          label="Slide to get help"
+          tone="light"
+          onConfirm={() => toast.show('Confirmed', 'success')}
+        />
+        <SlideToConfirm
+          label="Slide to approve ₹609"
+          doneLabel="Approved · work starts"
+          onConfirm={() => toast.show('Approved', 'success')}
+        />
+      </Section>
       <Section title={`Theme · ${scheme}`}>
         <View style={styles.row}>
           {schemes.map((s) => (
@@ -69,7 +118,7 @@ export function UiKitScreen() {
       <Section title="Typography">
         {(Object.keys(typography) as TypographyVariant[]).map((v) => (
           <Text key={v} variant={v}>
-            {v} · Plus Jakarta Sans {typography[v].fontWeight}
+            {v} · {fonts[typography[v].font]}
           </Text>
         ))}
         <Text variant="display" tabular>

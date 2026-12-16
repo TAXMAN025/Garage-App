@@ -1,11 +1,20 @@
 import { radius, space } from '@garage/ui-tokens';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { BadgeCheck, Bell, Car, ChevronRight, MapPin, ShieldCheck } from 'lucide-react-native';
-import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import {
+  BadgeCheck,
+  Bell,
+  Car,
+  ChevronRight,
+  MapPin,
+  ShieldCheck,
+  TriangleAlert,
+} from 'lucide-react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Linking, StyleSheet, View } from 'react-native';
 import type { CustomerStackParamList } from '../../../../app/navigation/types';
 import { ServiceGrid, ServiceTile } from '../../../../components/ServiceTile';
+import { SlideToConfirm } from '../../../../components/SlideToConfirm';
 import { SosButton } from '../../../../components/SosButton';
 import {
   Avatar,
@@ -20,7 +29,7 @@ import {
   StatusPill,
   Text,
 } from '../../../../components/ui';
-import { shadow, useTheme } from '../../../../theme';
+import { shadow, useReducedMotion, useTheme } from '../../../../theme';
 import { useAuthStore } from '../../../auth/store';
 import { useBookingStore } from '../../booking/store';
 import { usePhoneGate } from '../../booking/usePhoneGate';
@@ -50,59 +59,86 @@ function ActiveJobBanner() {
     <Card
       testID="active-job-banner"
       onPress={() => navigation.navigate(target, { jobId: job.id })}
-      style={[styles.banner, { backgroundColor: colors.primary }, shadow('float', colors.primary)]}
+      style={[styles.banner, { backgroundColor: colors.bgInverse }]}
     >
       <View style={styles.bannerText}>
         <StatusPill status={job.status} />
-        <Text variant="h2" color="onPrimary">
+        <Text variant="h2" color="inverse">
           {job.service.name}
         </Text>
-        <Text color="onPrimary">{line}</Text>
+        <Text color="accent">{line}</Text>
       </View>
-      <View style={[styles.bannerGo, { backgroundColor: colors.bgCard }]}>
-        <ChevronRight size={22} color={colors.primary} />
+      <View style={[styles.bannerGo, { backgroundColor: colors.accent }]}>
+        <ChevronRight size={22} color={colors.onAccent} />
       </View>
     </Card>
   );
 }
 
-/** Promo-style hero shown when there is no live job. */
+/** Lime hazard triangle that blinks like hazard lights (steady with reduced motion). */
+function HazardLight() {
+  const { colors } = useTheme();
+  const reduced = useReducedMotion();
+  const [blink] = useState(() => new Animated.Value(1));
+  useEffect(() => {
+    if (reduced) return;
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(blink, { toValue: 1, duration: 0, useNativeDriver: true }),
+        Animated.delay(520),
+        Animated.timing(blink, { toValue: 0.18, duration: 0, useNativeDriver: true }),
+        Animated.delay(480),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reduced, blink]);
+  return (
+    <Animated.View style={{ opacity: blink }} accessibilityElementsHidden>
+      <TriangleAlert size={56} color={colors.accent} strokeWidth={2.4} />
+    </Animated.View>
+  );
+}
+
+/** Black hazard-switch hero shown when there is no live job: slide to ask for help. */
 function HelpHero({ onPress }: { onPress?: () => void }) {
   const { colors } = useTheme();
   const { data: job } = useActiveJob();
   if (job && isLiveStatus(job.status)) return null;
   return (
-    <View
-      testID="home-hero"
-      style={[styles.hero, { backgroundColor: colors.primary }, shadow('float', colors.primary)]}
-    >
-      <View style={styles.heroBadges}>
-        <View style={[styles.badge, { backgroundColor: colors.accent }]}>
-          <ShieldCheck size={14} color={colors.onAccent} />
-          <Text variant="label" style={{ color: colors.onAccent }}>
-            Verified mechanics
-          </Text>
-        </View>
-        <View style={[styles.badge, { backgroundColor: colors.primaryPressed }]}>
-          <BadgeCheck size={14} color={colors.textOnPrimary} />
-          <Text variant="label" color="onPrimary">
-            Pay after the work
-          </Text>
+    <View testID="home-hero" style={[styles.hero, { backgroundColor: colors.bgInverse }]}>
+      <View style={styles.heroTop}>
+        <HazardLight />
+        <View style={styles.heroBadges}>
+          <View style={[styles.badge, { backgroundColor: colors.bgInverseRaised }]}>
+            <ShieldCheck size={14} color={colors.accent} />
+            <Text variant="label" color="inverse">
+              Verified mechanics
+            </Text>
+          </View>
+          <View style={[styles.badge, { backgroundColor: colors.bgInverseRaised }]}>
+            <BadgeCheck size={14} color={colors.accent} />
+            <Text variant="label" color="inverse">
+              Pay after the work
+            </Text>
+          </View>
         </View>
       </View>
-      <Text variant="h1" color="onPrimary">
-        Stuck on the road?
+      <Text variant="hero" color="inverse">
+        Broke down?{'\n'}
+        <Text variant="hero" color="accent">
+          We roll out.
+        </Text>
       </Text>
-      <Text color="onPrimary">
-        A mechanic comes to you. Nothing extra starts until you approve the price.
+      <Text color="inverseSecondary">
+        A verified mechanic comes to your spot. Nothing extra starts until you approve the price.
       </Text>
       {onPress ? (
-        <Button
+        <SlideToConfirm
           testID="home-hero-cta"
-          label="Get help now"
-          variant="secondary"
-          block={false}
-          onPress={onPress}
+          label="Slide to get help"
+          tone="light"
+          onConfirm={onPress}
         />
       ) : null}
     </View>
@@ -153,12 +189,6 @@ export function HomeScreen() {
             onPress={() => navigation.navigate('Notifications')}
           />
         </View>
-        <Text variant="display">
-          Roadside help,{'\n'}
-          <Text variant="display" color="brand">
-            right where you are.
-          </Text>
-        </Text>
         <ActiveJobBanner />
         <HelpHero onPress={breakdown ? () => book(breakdown.id) : undefined} />
         <View style={styles.sectionHead}>
@@ -244,8 +274,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  hero: { borderRadius: radius.lg, padding: space[5], gap: space[3] },
-  heroBadges: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
+  hero: { borderRadius: radius.xl, padding: space[5], gap: space[4] },
+  heroTop: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: space[3],
+  },
+  heroBadges: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: space[2],
+  },
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
