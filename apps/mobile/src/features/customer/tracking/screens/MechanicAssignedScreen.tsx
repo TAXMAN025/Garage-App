@@ -89,7 +89,7 @@ export function MechanicAssignedScreen() {
               <Text variant="overline" color="secondary">
                 Your vehicle
               </Text>
-              <Text variant="bodyStrong" numberOfLines={1}>
+              <Text variant="bodyStrong" numberOfLines={2}>
                 {job.vehicle.brand} {job.vehicle.model} · {job.service.name}
               </Text>
             </View>

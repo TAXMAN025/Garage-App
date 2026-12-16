@@ -122,7 +122,7 @@ export const semanticColors: Record<ColorScheme, SemanticColors> = {
     textOnPrimary: colors.lime[500],
     primary: colors.ink[950],
     primaryPressed: colors.ink[700],
-    primaryDisabled: colors.ink[300],
+    primaryDisabled: colors.ink[200],
     accent: colors.lime[500],
     accentBg: colors.lime[100],
     onAccent: colors.ink[950],

@@ -53,17 +53,17 @@ export function Button({
                 : colors.primary,
             ...(inactive ? null : shadow('card', colors.primary)),
           },
-          text: 'onPrimary',
-          fg: colors.textOnPrimary,
+          text: inactive ? 'secondary' : 'onPrimary',
+          fg: inactive ? colors.textSecondary : colors.textOnPrimary,
         };
       case 'accent':
         return {
           container: {
-            backgroundColor: inactive ? colors.primaryDisabled : colors.accent,
+            backgroundColor: inactive ? colors.border : colors.accent,
             opacity: pressed ? 0.85 : 1,
           },
-          text: 'onAccent',
-          fg: colors.onAccent,
+          text: inactive ? 'secondary' : 'onAccent',
+          fg: inactive ? colors.textSecondary : colors.onAccent,
         };
       case 'danger':
         return {

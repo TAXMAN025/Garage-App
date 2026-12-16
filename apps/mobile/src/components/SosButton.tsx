@@ -20,8 +20,8 @@ export function SosButton({ onPress, style }: { onPress: () => void; style?: obj
         style,
       ]}
     >
-      <Siren size={20} color={colors.textOnPrimary} />
-      <Text variant="overline" color="onPrimary">
+      <Siren size={20} color={colors.textInverse} />
+      <Text variant="overline" color="inverse">
         SOS
       </Text>
     </Pressable>

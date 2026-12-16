@@ -1,7 +1,8 @@
 import { JobStatus } from '@garage/shared-types';
 import { radius, space } from '@garage/ui-tokens';
 import { Search, SearchX } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useLayoutEffect, useEffect, useState } from 'react';
+import { useNavigation } from '@react-navigation/native';
 import { Linking, StyleSheet, View } from 'react-native';
 import { PulseRing } from '../../../../components/PulseRing';
 import { Button, Card, EmptyState, Screen, Text } from '../../../../components/ui';
@@ -14,6 +15,15 @@ export function SearchingScreen() {
   const { data: job } = useFollowJobStatus();
   const { colors } = useTheme();
   const [cancelOpen, setCancelOpen] = useState(false);
+  const navigation = useNavigation();
+  // The whole screen is lime, header included.
+  useLayoutEffect(() => {
+    navigation.setOptions({
+      headerStyle: { backgroundColor: colors.accent },
+      headerTintColor: colors.onAccent,
+      headerShadowVisible: false,
+    });
+  }, [navigation, colors.accent, colors.onAccent]);
   const retry = useJobSimulator((s) => s.startBooking);
   const booked = useJobSimulator((s) => s.booked);
   const [now, setNow] = useState(() => Date.now());
