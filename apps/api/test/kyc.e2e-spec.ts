@@ -11,7 +11,7 @@ import { AppModule } from '../src/app.module.js';
 import { PrismaService } from '../src/database/prisma.service.js';
 import { TokensService } from '../src/modules/auth/tokens.service.js';
 
-const PHONES = ['+916000000401', '+916000000402', '+916000000403'];
+const PHONES = ['+916000000401', '+916000000402', '+916000000403', '+916000000404'];
 const NO_PHONE_EMAIL = 'p12-no-phone@example.test';
 // A tiny valid JPEG header is enough: storage checks presence and size, not image content.
 const JPEG = Buffer.from([
@@ -30,6 +30,8 @@ describe.skipIf(!process.env.DATABASE_URL)('mechanic KYC (e2e)', () => {
     });
     const ids = users.map((u) => u.id);
     const where = { mechanicId: { in: ids } };
+    await prisma.subscriptionPayment.deleteMany({ where });
+    await prisma.mechanicSubscription.deleteMany({ where });
     await prisma.mechanicDocument.deleteMany({ where });
     await prisma.mechanicSkill.deleteMany({ where });
     await prisma.mechanicVehicleType.deleteMany({ where });
@@ -41,7 +43,8 @@ describe.skipIf(!process.env.DATABASE_URL)('mechanic KYC (e2e)', () => {
     await prisma.user.deleteMany({ where: { id: { in: ids } } });
   };
 
-  const mechanic = async (data: { phone?: string; email?: string }) => {
+  /** A mechanic who signed up and (by default) bought the plan, as the app does before KYC. */
+  const mechanic = async (data: { phone?: string; email?: string }, paid = true) => {
     const user = await prisma.user.create({
       data: {
         ...data,
@@ -51,7 +54,15 @@ describe.skipIf(!process.env.DATABASE_URL)('mechanic KYC (e2e)', () => {
       },
     });
     const t = await tokens.issueForLogin({ typ: 'user', sub: user.id, role: 'mechanic' });
-    return { id: user.id, auth: `Bearer ${t.accessToken}` };
+    const auth = `Bearer ${t.accessToken}`;
+    if (paid) {
+      await request(app.getHttpServer())
+        .post('/v1/mechanic/subscription/purchase')
+        .set('Authorization', auth)
+        .send({ idempotencyKey: `kyc-e2e-${user.id}` })
+        .expect(200);
+    }
+    return { id: user.id, auth };
   };
 
   beforeAll(async () => {
@@ -306,10 +317,22 @@ describe.skipIf(!process.env.DATABASE_URL)('mechanic KYC (e2e)', () => {
     await prisma.user.delete({ where: { id: customer.id } });
   });
 
+  it('refuses KYC before the subscription is bought', async () => {
+    const m = await mechanic({ phone: PHONES[3] }, false);
+    const res = await http()
+      .post('/v1/mechanic/kyc')
+      .set('Authorization', m.auth)
+      .send(await payload(m.auth))
+      .expect(403);
+    expect(res.body.code).toBe('subscription_required');
+  });
+
   it('lets a mechanic cancel sign-up before submitting, freeing the number for a customer', async () => {
     const m = await mechanic({ phone: PHONES[2] });
     await http().delete('/v1/mechanic/signup').set('Authorization', m.auth).expect(204);
     expect(await prisma.user.findUnique({ where: { id: m.id } })).toBeNull();
+    // The mock payment made at sign-up goes with the account.
+    expect(await prisma.subscriptionPayment.count({ where: { mechanicId: m.id } })).toBe(0);
 
     await http()
       .post('/v1/auth/otp/send')

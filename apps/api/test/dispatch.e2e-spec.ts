@@ -70,7 +70,13 @@ describe.skipIf(!process.env.DATABASE_URL)('availability, location and sockets (
         phone: phone(),
         phoneVerifiedAt: new Date(),
         name: 'Socket Mechanic',
-        mechanicProfile: { create: { kycStatus: kyc, isOnline: false } },
+        mechanicProfile: {
+          create: {
+            kycStatus: kyc,
+            isOnline: false,
+            subscriptionActiveUntil: new Date(Date.now() + 30 * 86_400_000),
+          },
+        },
       },
     });
     await prisma.mechanicSkill.create({ data: { mechanicId: u.id, skillId: tyreRepair } });

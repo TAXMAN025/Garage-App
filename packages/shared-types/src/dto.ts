@@ -347,3 +347,48 @@ export interface MechanicAvailability {
 /** Ack for socket mechanic:location. */
 export type LocationAck =
   { ok: true } | { ok: false; error: 'not_online' | 'invalid' | 'forbidden' };
+
+// ── Mechanic subscription (P3.2) ──────────────────────────────────────────────
+
+/**
+ * `none` = never bought (or the last one was refunded); `paid_awaiting_kyc` = paid before KYC,
+ * the 30 days start at approval.
+ */
+export type SubscriptionStatus =
+  'none' | 'pending_payment' | 'paid_awaiting_kyc' | 'active' | 'expired' | 'refunded';
+
+export interface SubscriptionPlan {
+  code: string;
+  name: string;
+  /** Paise. */
+  price: Paise;
+  periodDays: number;
+}
+
+export interface MechanicSubscription {
+  status: SubscriptionStatus;
+  plan: SubscriptionPlan;
+  /** Current paid period, or the latest one when expired; null before KYC approval. */
+  startsAt: IsoDateTime | null;
+  /** End of the last paid period (renewals stack on it). */
+  endsAt: IsoDateTime | null;
+  /** Whole days left until endsAt (0 when ended or not started). */
+  daysLeft: number;
+  /** True while the subscription lets the mechanic go online (KYC is checked separately). */
+  active: boolean;
+  /** May buy now: nothing paid yet, expired, or renewing an active one. */
+  canPurchase: boolean;
+  /** 'mock' = no real payment (development); 'razorpay' = real checkout. */
+  paymentMode: 'mock' | 'razorpay';
+}
+
+export interface SubscriptionPurchaseResult {
+  subscription: MechanicSubscription;
+  payment: {
+    id: string;
+    status: 'created' | 'captured' | 'failed' | 'refunded';
+    /** Paise. */
+    amount: Paise;
+    gateway: 'mock' | 'razorpay';
+  };
+}

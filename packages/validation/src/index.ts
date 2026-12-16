@@ -574,3 +574,36 @@ export const escalateSchema = z
   })
   .strict();
 export type EscalateInput = z.infer<typeof escalateSchema>;
+
+// ── Mechanic subscription (P3.2) ─────────────────────────────────────────────
+
+/** Buy or renew. The idempotency key makes a double tap (or a retry) one payment. */
+export const subscriptionPurchaseSchema = z
+  .object({
+    planCode: z.string().trim().min(1).max(40).default('monthly'),
+    idempotencyKey: z.string().trim().min(8).max(80),
+  })
+  .strict();
+export type SubscriptionPurchaseInput = z.infer<typeof subscriptionPurchaseSchema>;
+
+export const adminSubscriptionsQuerySchema = adminListQuerySchema.extend({
+  status: z
+    .enum(['pending_payment', 'paid_awaiting_kyc', 'active', 'expired', 'refunded'])
+    .optional(),
+  /** Only active ones ending within this many days. */
+  expiringInDays: z.coerce.number().int().min(1).max(60).optional(),
+});
+export type AdminSubscriptionsQuery = z.infer<typeof adminSubscriptionsQuerySchema>;
+
+export const subscriptionExtendSchema = z
+  .object({
+    days: z.number().int().min(1).max(90),
+    reason: z.string().trim().min(3).max(200),
+  })
+  .strict();
+export type SubscriptionExtendInput = z.infer<typeof subscriptionExtendSchema>;
+
+export const subscriptionRefundSchema = z
+  .object({ reason: z.string().trim().min(3).max(200) })
+  .strict();
+export type SubscriptionRefundInput = z.infer<typeof subscriptionRefundSchema>;

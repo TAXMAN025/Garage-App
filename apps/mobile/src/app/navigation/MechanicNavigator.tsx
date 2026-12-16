@@ -26,6 +26,10 @@ import { IncomingOfferScreen } from '../../features/mechanic/job-requests/screen
 import { DocumentStatusScreen } from '../../features/mechanic/profile/screens/DocumentStatusScreen';
 import { MechanicProfileScreen } from '../../features/mechanic/profile/screens/MechanicProfileScreen';
 import { RatingsScreen } from '../../features/mechanic/ratings/screens/RatingsScreen';
+import {
+  SubscriptionScreen,
+  SubscriptionSuccessScreen,
+} from '../../features/mechanic/subscription/screens/SubscriptionScreens';
 import { HelpScreen } from '../../features/shared/help/screens/HelpScreen';
 import { NotificationsScreen } from '../../features/shared/notifications/screens/NotificationsScreen';
 import { EditProfileScreen } from '../../features/shared/settings/screens/EditProfileScreen';
@@ -64,6 +68,8 @@ const real: Partial<Record<keyof MechanicStackParamList, ComponentType>> = {
   JobCollectPayment: JobCollectPaymentScreen,
   // Same timeline view as the customer's; route params are identical ({ jobId }).
   MechanicJobDetail: JobDetailScreen,
+  Subscription: SubscriptionScreen,
+  SubscriptionSuccess: SubscriptionSuccessScreen,
   Payouts: PayoutsScreen,
   Ratings: RatingsScreen,
   DocumentStatus: DocumentStatusScreen,
@@ -82,6 +88,7 @@ const noBack = new Set([
   'JobInProgress',
   'JobComplete',
   'JobCollectPayment',
+  'SubscriptionSuccess',
 ]);
 
 function MechanicTabs() {

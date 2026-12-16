@@ -35,6 +35,13 @@ const schema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().default(''),
   /** How often a mechanic's live position is copied from Redis GEO to Postgres. */
   LOCATION_PERSIST_SECONDS: z.coerce.number().int().min(1).max(300).default(30),
+  /**
+   * 'mock' = a mechanic's subscription purchase is recorded as paid at once, with no real money
+   * (development; refused in production). 'razorpay' = real checkout confirmed by the webhook.
+   */
+  SUBSCRIPTION_PAYMENT_MODE: z.enum(['mock', 'razorpay']).default('mock'),
+  /** How often subscriptions are swept: expiries, going offline, renewal reminders. */
+  SUBSCRIPTION_SWEEP_SECONDS: z.coerce.number().int().min(10).max(3600).default(300),
   /** Firebase service account for FCM HTTP v1. All three empty = pushes are logged, not sent. */
   FCM_PROJECT_ID: z.string().default(''),
   FCM_CLIENT_EMAIL: z.string().default(''),
@@ -69,6 +76,8 @@ export const loadEnv = (source: NodeJS.ProcessEnv = process.env): Env => {
   if (env.NODE_ENV === 'production') {
     if (env.STORAGE_DRIVER !== 's3') throw new Error('STORAGE_DRIVER must be s3 in production');
     if (env.OTP_DEV_MODE) throw new Error('OTP_DEV_MODE must never be true in production');
+    if (env.SUBSCRIPTION_PAYMENT_MODE === 'mock')
+      throw new Error('SUBSCRIPTION_PAYMENT_MODE=mock must never be used in production');
     if (!env.REDIS_URL) throw new Error('REDIS_URL is required in production');
     for (const key of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET', 'OTP_HASH_SECRET'] as const) {
       if (env[key].length < 32 || WEAK.test(env[key]))

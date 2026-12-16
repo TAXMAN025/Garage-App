@@ -33,6 +33,8 @@ describe.skipIf(!process.env.DATABASE_URL)('admin API (e2e)', () => {
       select: { id: true },
     });
     const ids = users.map((u) => u.id);
+    await prisma.subscriptionPayment.deleteMany({ where: { mechanicId: { in: ids } } });
+    await prisma.mechanicSubscription.deleteMany({ where: { mechanicId: { in: ids } } });
     await prisma.mechanicDocument.deleteMany({ where: { mechanicId: { in: ids } } });
     await prisma.mechanicProfile.deleteMany({ where: { userId: { in: ids } } });
     await prisma.customerProfile.deleteMany({ where: { userId: { in: ids } } });
@@ -63,6 +65,26 @@ describe.skipIf(!process.env.DATABASE_URL)('admin API (e2e)', () => {
         phoneVerifiedAt: new Date(),
         name: 'Queue Mechanic',
         mechanicProfile: { create: { kycStatus: 'submitted' } },
+      },
+    });
+    // Paid before KYC, as the app requires.
+    const plan = await prisma.subscriptionPlan.findUniqueOrThrow({ where: { code: 'monthly' } });
+    await prisma.mechanicSubscription.create({
+      data: {
+        mechanicId: u.id,
+        planId: plan.id,
+        status: 'paid_awaiting_kyc',
+        price: plan.price,
+        payments: {
+          create: {
+            mechanicId: u.id,
+            amount: plan.price,
+            gateway: 'mock',
+            status: 'captured',
+            idempotencyKey: `admin-e2e-${u.id}`,
+            capturedAt: new Date(),
+          },
+        },
       },
     });
     for (const docType of ['aadhaar', 'driving_licence', 'selfie']) {
@@ -140,7 +162,16 @@ describe.skipIf(!process.env.DATABASE_URL)('admin API (e2e)', () => {
     const log = await prisma.adminAuditLog.findFirst({
       where: { entityId: id, action: 'kyc.decide' },
     });
-    expect(log?.after).toMatchObject({ kycStatus: 'approved' });
+    expect(log?.after).toMatchObject({ kycStatus: 'approved', subscriptionStarted: true });
+
+    // The plan paid before review starts its 30 days at approval.
+    const sub = await prisma.mechanicSubscription.findFirstOrThrow({ where: { mechanicId: id } });
+    expect(sub.status).toBe('active');
+    const days = (sub.endsAt!.getTime() - sub.startsAt!.getTime()) / 86_400_000;
+    expect(days).toBe(30);
+    expect(Math.abs(sub.startsAt!.getTime() - Date.now())).toBeLessThan(60_000);
+    const profile = await prisma.mechanicProfile.findUniqueOrThrow({ where: { userId: id } });
+    expect(profile.subscriptionActiveUntil?.getTime()).toBe(sub.endsAt!.getTime());
 
     // a decided mechanic is no longer in review
     await http()

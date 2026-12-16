@@ -67,6 +67,8 @@ describe.skipIf(!process.env.DATABASE_URL)('matching and offers (e2e)', () => {
       vehicle?: 'two_w' | 'four_w';
       staleMinutes?: number;
       busy?: boolean;
+      /** Plan ended a minute ago. */
+      planEnded?: boolean;
     } = {},
   ) => {
     const u = await prisma.user.create({
@@ -80,6 +82,9 @@ describe.skipIf(!process.env.DATABASE_URL)('matching and offers (e2e)', () => {
             kycStatus: o.kyc ?? 'approved',
             isOnline: o.online ?? true,
             activeJobId: o.busy ? randomUUID() : null,
+            subscriptionActiveUntil: o.planEnded
+              ? new Date(Date.now() - 60_000)
+              : new Date(Date.now() + 30 * 86_400_000),
           },
         },
       },
@@ -187,7 +192,7 @@ describe.skipIf(!process.env.DATABASE_URL)('matching and offers (e2e)', () => {
     });
     expect(offers.map((o) => o.mechanicId)).toEqual([ms[1]!.id, ms[2]!.id, ms[0]!.id]); // nearest first
     expect(offers.every((o) => o.attempt === 1 && o.response === null)).toBe(true);
-    expect(Number(offers[0]!.estEarning)).toBe(29900 - 4485); // (₹199 + ₹100) − 15%
+    expect(Number(offers[0]!.estEarning)).toBe(29900); // ₹199 + ₹100, no commission (subscription model)
 
     const current = await http()
       .get('/v1/mechanic/offers/current')
@@ -195,7 +200,7 @@ describe.skipIf(!process.env.DATABASE_URL)('matching and offers (e2e)', () => {
       .expect(200);
     expect(current.body).toMatchObject({
       job: { id: jobId, service: { code: 'tyre_puncture' } },
-      estEarning: 25415,
+      estEarning: 29900,
     });
 
     const byMechanic = new Map(offers.map((o) => [o.mechanicId, o.id]));
@@ -259,6 +264,7 @@ describe.skipIf(!process.env.DATABASE_URL)('matching and offers (e2e)', () => {
     await mechanic(north(1.6), { staleMinutes: 10 });
     await mechanic(north(1.8), { kyc: 'submitted' });
     await mechanic(north(2), { busy: true });
+    await mechanic(north(2.2), { planEnded: true });
     const far = await mechanic(north(8));
 
     const { jobId } = await book();

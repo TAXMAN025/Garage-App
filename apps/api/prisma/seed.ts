@@ -244,7 +244,7 @@ const seedPrices = async (serviceIds: Map<string, string>, zoneId: string): Prom
         labourMin: rs(p.labourMin),
         labourMax: rs(p.labourMax),
         perKmFee: rs(p.perKmFee ?? 0),
-        commissionPct: 15,
+        commissionPct: 0, // subscription model: no commission
       };
       await prisma.servicePrice.upsert({
         where: { serviceId_zoneId_vehicleType: { serviceId, zoneId, vehicleType } },
@@ -255,6 +255,16 @@ const seedPrices = async (serviceIds: Map<string, string>, zoneId: string): Prom
     }
   }
   return count;
+};
+
+/** The one mechanic plan: ₹799 for 30 days (also inserted by the migration). */
+const seedPlan = async (): Promise<void> => {
+  const data = { name: 'Garage Pro monthly', price: rs(799), periodDays: 30, isActive: true };
+  await prisma.subscriptionPlan.upsert({
+    where: { code: 'monthly' },
+    create: { code: 'monthly', ...data },
+    update: data,
+  });
 };
 
 const seedSuperAdmin = async (): Promise<string> => {
@@ -293,12 +303,13 @@ const main = async (): Promise<void> => {
     throw new Error('Surat zone does not cover the city centre; check the boundary');
 
   const priceRows = await seedPrices(serviceIds, zoneId);
+  await seedPlan();
   const adminEmail = await seedSuperAdmin();
 
   // eslint-disable-next-line no-console -- CLI script: the summary line is its output
   console.log(
     `Seeded ${skills.length} skills, ${equipment.length} equipment, ${services.length} services, ` +
-      `1 zone (Surat City), ${priceRows} service prices, super_admin ${adminEmail}`,
+      `1 zone (Surat City), ${priceRows} service prices, the ₹799 monthly plan, super_admin ${adminEmail}`,
   );
 };
 

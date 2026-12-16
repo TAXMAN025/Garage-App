@@ -1,10 +1,12 @@
 import { ApiError } from '@garage/api-client';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { MechanicStackParamList } from '../../../app/navigation/types';
 import { useToast } from '../../../components/ui';
 import { isLive } from '../../../services/dataSource';
+import { queryKeys } from '../../../services/queryKeys';
 import { useAvailability } from '../availability';
 import { dispatchApi } from './api';
 import { checkAll, REQUIRED } from './permissions';
@@ -14,11 +16,17 @@ import { checkAll, REQUIRED } from './permissions';
  * missing), then tells the API; DispatchController reacts to the store and starts or stops the
  * location service. Mock: just flips the store.
  */
+const errorCode = (e: ApiError): string | null =>
+  e.body && typeof e.body === 'object' && 'code' in e.body && typeof e.body.code === 'string'
+    ? e.body.code
+    : null;
+
 export function useOnlineToggle() {
   const navigation = useNavigation<NativeStackNavigationProp<MechanicStackParamList>>();
   const { isOnline, setOnline } = useAvailability();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
+  const qc = useQueryClient();
 
   const goOnline = async (opts: { skipPermissionCheck?: boolean } = {}): Promise<boolean> => {
     if (!isLive('dispatch')) {
@@ -39,6 +47,11 @@ export function useOnlineToggle() {
       return r.online;
     } catch (e) {
       toast.show(e instanceof ApiError ? e.message : 'Could not go online. Try again.', 'danger');
+      // Plan ended (the server checks it too): take them to renew.
+      if (e instanceof ApiError && errorCode(e) === 'subscription_inactive') {
+        void qc.invalidateQueries({ queryKey: queryKeys.subscription });
+        navigation.navigate('Subscription');
+      }
       return false;
     } finally {
       setBusy(false);

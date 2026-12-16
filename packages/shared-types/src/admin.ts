@@ -126,3 +126,34 @@ export interface AdminMe {
   name: string | null;
   role: AdminRole;
 }
+
+// ── Mechanic subscriptions (P3.2) ─────────────────────────────────────────────
+
+export interface AdminSubscriptionRow {
+  id: string;
+  mechanicId: string;
+  mechanicName: string | null;
+  mechanicPhone: string | null;
+  kycStatus: KycStatus;
+  status: 'pending_payment' | 'paid_awaiting_kyc' | 'active' | 'expired' | 'refunded';
+  planCode: string;
+  /** Paise. */
+  price: Paise;
+  startsAt: IsoDateTime | null;
+  endsAt: IsoDateTime | null;
+  /** 'mock' or 'razorpay' for the captured payment; null if none. */
+  gateway: 'mock' | 'razorpay' | null;
+  extendedBy: string | null;
+  createdAt: IsoDateTime;
+}
+
+export interface AdminSubscriptionRevenue {
+  /** Calendar month in Asia/Kolkata, 'YYYY-MM'. */
+  month: string;
+  /** Paise captured that month (mock payments counted separately). */
+  captured: Paise;
+  mockCaptured: Paise;
+  payments: number;
+  activeSubscriptions: number;
+  expiringIn7Days: number;
+}

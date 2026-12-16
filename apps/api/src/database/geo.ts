@@ -417,7 +417,7 @@ export interface EligibleQuery {
 
 /**
  * Eligible mechanics nearest first (docs/ARCHITECTURE.md "Matching query"): online, KYC approved,
- * not on a job, account active, position fresh, within the radius, handles the vehicle type, has
+ * subscription active, not on a job, account active, position fresh, within the radius, handles the vehicle type, has
  * every skill the service needs and its equipment, and not already offered this job.
  * Served by the partial GiST index mech_match_gix.
  */
@@ -436,6 +436,7 @@ export const findEligibleMechanics = async (
       FROM mechanic_profiles m
       JOIN users u ON u.id = m.user_id
      WHERE m.is_online AND m.kyc_status = 'approved' AND m.active_job_id IS NULL
+       AND m.subscription_active_until > now()
        AND u.status = 'active' AND u.deleted_at IS NULL
        AND m.location_updated_at > now() - make_interval(secs => ${fresh})
        AND ST_DWithin(m.current_location, ${at}, ${q.radiusM})

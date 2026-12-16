@@ -13,7 +13,13 @@ const s3 = {
   S3_ACCESS_KEY_ID: 'k',
   S3_SECRET_ACCESS_KEY: 's',
 };
-const prod = { ...base, ...s3, NODE_ENV: 'production', REDIS_URL: 'redis://r' };
+const prod = {
+  ...base,
+  ...s3,
+  NODE_ENV: 'production',
+  REDIS_URL: 'redis://r',
+  SUBSCRIPTION_PAYMENT_MODE: 'razorpay',
+};
 
 describe('loadEnv', () => {
   it('parses a development config with local storage', () => {
@@ -29,6 +35,13 @@ describe('loadEnv', () => {
 
   it('refuses OTP_DEV_MODE in production', () => {
     expect(() => loadEnv({ ...prod, OTP_DEV_MODE: 'true' })).toThrow(/OTP_DEV_MODE/);
+  });
+
+  it('refuses the mock subscription payment in production and defaults to it in development', () => {
+    expect(() => loadEnv({ ...prod, SUBSCRIPTION_PAYMENT_MODE: 'mock' })).toThrow(
+      /SUBSCRIPTION_PAYMENT_MODE/,
+    );
+    expect(loadEnv(base).SUBSCRIPTION_PAYMENT_MODE).toBe('mock');
   });
 
   it('refuses a missing Redis and weak secrets in production', () => {

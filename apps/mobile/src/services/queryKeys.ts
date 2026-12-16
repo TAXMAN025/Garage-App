@@ -23,4 +23,5 @@ export const queryKeys = {
   payouts: ['mechanic', 'payouts'] as const,
   reviews: ['mechanic', 'reviews'] as const,
   catalogueOptions: ['catalogue', 'options'] as const,
+  subscription: ['mechanic', 'subscription'] as const,
 };

@@ -4,8 +4,32 @@
     {
       "name": "admin",
       "runtimeExecutable": "/Users/administrator/.npm-global/bin/pnpm",
-      "runtimeArgs": ["--filter", "admin", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "admin",
+        "dev"
+      ],
       "port": 3001
+    },
+    {
+      "name": "api",
+      "runtimeExecutable": "/Users/administrator/.npm-global/bin/pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "api",
+        "start:dev"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "metro",
+      "runtimeExecutable": "/Users/administrator/.npm-global/bin/pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "mobile",
+        "start"
+      ],
+      "port": 8081
     }
   ]
 }

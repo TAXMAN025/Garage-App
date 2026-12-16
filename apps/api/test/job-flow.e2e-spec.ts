@@ -119,7 +119,12 @@ describe.skipIf(!process.env.DATABASE_URL)('job flow and live tracking (e2e)', (
         phone: phone(),
         phoneVerifiedAt: new Date(),
         name: 'Flow Mechanic',
-        mechanicProfile: { create: { kycStatus: 'approved' } },
+        mechanicProfile: {
+          create: {
+            kycStatus: 'approved',
+            subscriptionActiveUntil: new Date(Date.now() + 30 * 86_400_000),
+          },
+        },
       },
     });
     await prisma.mechanicSkill.create({ data: { mechanicId: m.id, skillId: tyreRepair } });
@@ -313,7 +318,12 @@ describe.skipIf(!process.env.DATABASE_URL)('job flow and live tracking (e2e)', (
         role: 'mechanic',
         phone: phone(),
         phoneVerifiedAt: new Date(),
-        mechanicProfile: { create: { kycStatus: 'approved' } },
+        mechanicProfile: {
+          create: {
+            kycStatus: 'approved',
+            subscriptionActiveUntil: new Date(Date.now() + 30 * 86_400_000),
+          },
+        },
       },
     });
     await prisma.mechanicSkill.create({ data: { mechanicId: m.id, skillId: tyreRepair } });

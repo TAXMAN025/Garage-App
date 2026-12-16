@@ -20,6 +20,7 @@ import { type KycSubmitInput, type KycUploadRequest, REQUIRED_KYC_DOCS } from '@
 import { PrismaService } from '../../database/prisma.service.js';
 import { vehicleTypeToDb } from '../customer/vehicles.service.js';
 import { MAX_UPLOAD_BYTES, STORAGE, type StorageService } from '../storage/storage.service.js';
+import { hasPaidForKyc } from '../subscriptions/subscription-store.js';
 
 const EXT: Record<KycUploadRequest['contentType'], string> = {
   'image/jpeg': 'jpg',
@@ -88,6 +89,14 @@ export class KycService {
       throw new ConflictException(
         status === 'submitted' ? 'Your KYC is already under review' : `KYC is ${status}`,
       );
+    }
+
+    // Mechanics buy the subscription before KYC (docs/ARCHITECTURE.md "Business model").
+    if (!(await hasPaidForKyc(this.prisma, mechanicId))) {
+      throw new ForbiddenException({
+        message: 'Buy the ₹799 subscription before submitting KYC',
+        code: 'subscription_required',
+      });
     }
 
     const types = input.documents.map((d) => d.docType);
@@ -280,6 +289,17 @@ export class KycService {
       if (docs + jobs + offers > 0) {
         throw new ConflictException('This account has activity. Contact support to close it.');
       }
+      // A real (Razorpay) payment needs a refund first; mock payments moved no money.
+      const realPayments = await tx.subscriptionPayment.count({
+        where: { mechanicId: userId, gateway: { not: 'mock' } },
+      });
+      if (realPayments > 0) {
+        throw new ConflictException(
+          'You paid for a subscription. Contact support to close this account.',
+        );
+      }
+      await tx.subscriptionPayment.deleteMany({ where: { mechanicId: userId } });
+      await tx.mechanicSubscription.deleteMany({ where: { mechanicId: userId } });
       await tx.mechanicSkill.deleteMany({ where: { mechanicId: userId } });
       await tx.mechanicVehicleType.deleteMany({ where: { mechanicId: userId } });
       await tx.mechanicEquipment.deleteMany({ where: { mechanicId: userId } });

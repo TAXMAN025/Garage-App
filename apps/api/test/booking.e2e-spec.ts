@@ -31,7 +31,13 @@ async function addHolderMechanic(prisma: PrismaService) {
       role: 'mechanic',
       phone: HOLDER_PHONE,
       phoneVerifiedAt: new Date(),
-      mechanicProfile: { create: { kycStatus: 'approved', isOnline: true } },
+      mechanicProfile: {
+        create: {
+          kycStatus: 'approved',
+          isOnline: true,
+          subscriptionActiveUntil: new Date(Date.now() + 30 * 86_400_000),
+        },
+      },
     },
   });
   await prisma.mechanicSkill.create({ data: { mechanicId: u.id, skillId: skill.id } });

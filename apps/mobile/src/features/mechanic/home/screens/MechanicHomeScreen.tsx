@@ -25,8 +25,17 @@ import { useMechanicActiveJob } from '../../active-job/useMechanicJob';
 import { useOnlineToggle } from '../../dispatch/useOnlineToggle';
 import { isLive } from '../../../../services/dataSource';
 import { useEarnings } from '../../earnings/api';
+import { useSubscription } from '../../subscription/api';
 
 const AUTO_OFFER_MS = 6000;
+
+const shortDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+
+const planLabel = (s: { active: boolean; endsAt: string | null; daysLeft: number }) =>
+  s.active && s.endsAt
+    ? `Garage Pro plan, until ${shortDate(s.endsAt)}, ${s.daysLeft} days left`
+    : 'Garage Pro plan ended. Renew for ₹799';
 
 /** Lime dot with a ring pulsing out of it, like a radar ping (steady with reduced motion). */
 function RadarDot() {
@@ -63,12 +72,17 @@ function DutyCard({
   isOnline,
   busy,
   hasJob,
+  planEnded,
   onToggle,
+  onRenew,
 }: {
   isOnline: boolean;
   busy: boolean;
   hasJob: boolean;
+  /** No active plan: going online is replaced by Renew. */
+  planEnded: boolean;
   onToggle: (on: boolean) => void;
+  onRenew: () => void;
 }) {
   const { colors } = useTheme();
   return (
@@ -115,6 +129,13 @@ function DutyCard({
             onPress={() => onToggle(false)}
           />
         </>
+      ) : planEnded ? (
+        <>
+          <Text color="inverseSecondary">
+            Your plan has ended. Renew for ₹799 to go online and get job requests.
+          </Text>
+          <Button testID="plan-renew-duty" label="Renew plan" onPress={onRenew} />
+        </>
       ) : (
         <>
           <Text color="inverseSecondary">
@@ -139,6 +160,7 @@ export function MechanicHomeScreen() {
   const { isOnline, toggle, busy } = useOnlineToggle();
   const autoSimulate = useMockSettings((s) => s.autoSimulate);
   const earnings = useEarnings('day');
+  const plan = useSubscription();
   const active = useMechanicActiveJob();
   const { colors } = useTheme();
   const job =
@@ -171,7 +193,14 @@ export function MechanicHomeScreen() {
         />
       </View>
 
-      <DutyCard isOnline={isOnline} busy={busy} hasJob={!!job} onToggle={(on) => void toggle(on)} />
+      <DutyCard
+        isOnline={isOnline}
+        busy={busy}
+        hasJob={!!job}
+        planEnded={plan.data ? !plan.data.active : false}
+        onToggle={(on) => void toggle(on)}
+        onRenew={() => navigation.navigate('Subscription')}
+      />
 
       {job ? (
         <Pressable
@@ -224,29 +253,42 @@ export function MechanicHomeScreen() {
                 {e.jobs}
               </Text>
             </View>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => navigation.navigate('MechanicTabs', { screen: 'MechanicEarnings' })}
-              style={({ pressed }) => [
-                styles.stat,
-                styles.wide,
-                { backgroundColor: colors.bgInverse },
-                pressed && styles.pressed,
-              ]}
-            >
-              <View style={styles.flex}>
-                <Text variant="overline" color="inverseSecondary">
-                  Cash commission owed
-                </Text>
-                <Text variant="h2" color={e.cashOwed ? 'accent' : 'inverse'} tabular>
-                  {formatPaise(e.cashOwed)}
-                </Text>
-              </View>
-              <ChevronRight size={22} color={colors.accent} />
-            </Pressable>
           </View>
         )}
       </QueryState>
+      {plan.data ? (
+        <Pressable
+          testID="plan-tile"
+          accessibilityRole="button"
+          accessibilityLabel={planLabel(plan.data)}
+          onPress={() => navigation.navigate('Subscription')}
+          style={({ pressed }) => [
+            styles.stat,
+            styles.wide,
+            { backgroundColor: colors.bgInverse },
+            pressed && styles.pressed,
+          ]}
+        >
+          <View style={styles.flex}>
+            <Text variant="overline" color="inverseSecondary">
+              Garage Pro plan
+            </Text>
+            <Text variant="h2" color={plan.data.active ? 'inverse' : 'accent'}>
+              {plan.data.active && plan.data.endsAt
+                ? `Until ${shortDate(plan.data.endsAt)}`
+                : 'Ended'}
+            </Text>
+            <Text variant="caption" color="inverseSecondary">
+              {plan.data.active
+                ? plan.data.canPurchase
+                  ? `${plan.data.daysLeft} days left · Renew now`
+                  : `${plan.data.daysLeft} days left`
+                : 'Renew for ₹799'}
+            </Text>
+          </View>
+          <ChevronRight size={22} color={colors.accent} />
+        </Pressable>
+      ) : null}
     </Screen>
   );
 }

@@ -16,6 +16,7 @@ import { MatchingModule } from './modules/matching/matching.module.js';
 import { MeModule } from './modules/me/me.module.js';
 import { PricingModule } from './modules/pricing/pricing.module.js';
 import { StorageModule } from './modules/storage/storage.module.js';
+import { SubscriptionsModule } from './modules/subscriptions/subscriptions.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { StorageModule } from './modules/storage/storage.module.js';
     LocationModule,
     MatchingModule,
     DispatchModule,
+    SubscriptionsModule,
   ],
   controllers: [AppController],
   providers: [AppService, { provide: APP_FILTER, useClass: DatabaseUnavailableFilter }],

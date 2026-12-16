@@ -51,6 +51,9 @@ export type CustomerStackParamList = {
 };
 
 export type MechanicOnboardingParamList = {
+  /** Buy the ₹799 plan before KYC. */
+  Subscription: undefined;
+  SubscriptionSuccess: undefined;
   KycInfo: undefined;
   KycSkills: undefined;
   KycVehicleTypes: undefined;
@@ -85,6 +88,9 @@ export type MechanicStackParamList = {
   JobCollectPayment: JobParams;
   MechanicJobDetail: JobParams;
   // account
+  /** Renew the ₹799 plan (or buy it after it ended). */
+  Subscription: undefined;
+  SubscriptionSuccess: undefined;
   Payouts: undefined;
   Ratings: undefined;
   DocumentStatus: undefined;

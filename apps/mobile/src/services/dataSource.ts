@@ -9,7 +9,9 @@ export type LiveFeature =
   | 'catalogue'
   | 'jobs'
   /** Mechanic online toggle, live location, socket offers (P2.4). */
-  | 'dispatch';
+  | 'dispatch'
+  /** Mechanic ₹799/month plan: buy, renew, status (P3.2). */
+  | 'subscription';
 
 export function isLive(feature: LiveFeature): boolean {
   return !env.useMocks || env.liveFeatures.has(feature);

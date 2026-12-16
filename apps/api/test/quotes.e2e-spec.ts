@@ -71,7 +71,12 @@ describe.skipIf(!process.env.DATABASE_URL)('quotes and escalation (e2e)', () => 
         phone: phone(),
         phoneVerifiedAt: new Date(),
         name: 'Quote Mechanic',
-        mechanicProfile: { create: { kycStatus: 'approved' } },
+        mechanicProfile: {
+          create: {
+            kycStatus: 'approved',
+            subscriptionActiveUntil: new Date(Date.now() + 30 * 86_400_000),
+          },
+        },
       },
     });
     await prisma.mechanicSkill.create({ data: { mechanicId: m.id, skillId: tyreRepair } });

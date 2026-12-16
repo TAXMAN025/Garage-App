@@ -8,12 +8,17 @@ import type { TrackingRelayService } from './tracking-relay.service.js';
 const ID = '0190a000-0000-7000-8000-000000000001';
 const FIX = { lat: 21.1959, lng: 72.7933 };
 
+const IN_30_DAYS = new Date(new FakeClock().now() + 30 * 24 * 60 * 60 * 1000);
+
 function setup(
-  profile: { kycStatus: string; status: string } | null = {
+  over: { kycStatus?: string; status?: string; subscriptionActiveUntil?: Date | null } | null = {},
+) {
+  const profile = over && {
     kycStatus: 'approved',
     status: 'active',
-  },
-) {
+    subscriptionActiveUntil: IN_30_DAYS,
+    ...over,
+  };
   const state = { online: false, persisted: 0 };
   const prisma = {
     // persistOnlineLocation: writes only while online.
@@ -26,7 +31,11 @@ function setup(
       findUnique: vi.fn((a: { select: Record<string, unknown> }) =>
         Promise.resolve(
           'kycStatus' in a.select
-            ? profile && { kycStatus: profile.kycStatus, user: { status: profile.status } }
+            ? profile && {
+                kycStatus: profile.kycStatus,
+                subscriptionActiveUntil: profile.subscriptionActiveUntil,
+                user: { status: profile.status },
+              }
             : { isOnline: state.online, locationUpdatedAt: null },
         ),
       ),
@@ -64,6 +73,15 @@ describe('AvailabilityService', () => {
     await expect(setup(null).svc.setAvailability(ID, { online: true })).rejects.toBeInstanceOf(
       ForbiddenException,
     );
+  });
+
+  it('refuses to go online without an active subscription', async () => {
+    const past = new Date(new FakeClock().now() - 1000);
+    for (const subscriptionActiveUntil of [null, past]) {
+      await expect(
+        setup({ subscriptionActiveUntil }).svc.setAvailability(ID, { online: true }),
+      ).rejects.toMatchObject({ response: { code: 'subscription_inactive' } });
+    }
   });
 
   it('goes online with a first position stored at once', async () => {

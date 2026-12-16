@@ -9,7 +9,13 @@ import { useAvailability } from '../src/features/mechanic/availability';
 import { useQuoteDraft } from '../src/features/mechanic/active-job/quoteDraft';
 import { useKycStore } from '../src/features/mechanic/onboarding-kyc/store';
 import { resetMockMe } from '../src/features/shared/profile/api';
-import { useJobSimulator, useMockSettings } from '../src/mocks';
+import {
+  activeSubscription,
+  mockPlan,
+  useJobSimulator,
+  useMockSettings,
+  useMockSubscription,
+} from '../src/mocks';
 
 const type = async (testID: string, text: string) =>
   fireEvent.changeText(await screen.findByTestId(testID), text);
@@ -24,10 +30,73 @@ beforeEach(() => {
   useJobSimulator.getState().setStatus(null);
   useMockSettings.getState().set({ failRequests: false, emptyLists: false, autoSimulate: false });
   resetMockMe();
+  useMockSubscription.getState().set(null);
+});
+
+/** A mechanic who already paid before KYC. */
+const paidAwaitingKyc = () =>
+  useMockSubscription.getState().set({
+    status: 'paid_awaiting_kyc',
+    plan: mockPlan,
+    startsAt: null,
+    endsAt: null,
+    daysLeft: 0,
+    active: false,
+    canPurchase: false,
+    paymentMode: 'mock',
+  });
+
+describe('mechanic subscription', () => {
+  it('a new mechanic buys the ₹799 plan first, then goes on to KYC', async () => {
+    useAuthStore.getState().signIn({ ...mockAccounts.mechanicPending, kycStatus: 'pending' });
+    await render(<App />);
+    expect(await screen.findByTestId('screen-Subscription')).toBeTruthy();
+    expect(await screen.findByText('₹799')).toBeTruthy();
+    expect(
+      screen.getByText('Your 30 days start when your profile is approved, not today.'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('subscription-mock')).toBeTruthy();
+    await press('subscription-pay');
+    expect(await screen.findByTestId('screen-SubscriptionSuccess')).toBeTruthy();
+    expect(screen.getByText('Payment successful')).toBeTruthy();
+    expect(useMockSubscription.getState().sub?.status).toBe('paid_awaiting_kyc');
+    await press('subscription-next');
+    expect(await screen.findByTestId('screen-KycInfo')).toBeTruthy();
+  });
+
+  it('an already paid mechanic opens straight on KYC', async () => {
+    paidAwaitingKyc();
+    useAuthStore.getState().signIn({ ...mockAccounts.mechanicPending, kycStatus: 'pending' });
+    await render(<App />);
+    expect(await screen.findByTestId('screen-KycInfo')).toBeTruthy();
+  });
+
+  it('an approved mechanic whose plan ended renews from home before going online', async () => {
+    useMockSubscription.getState().set({
+      ...activeSubscription(0),
+      status: 'expired',
+      active: false,
+      daysLeft: 0,
+      canPurchase: true,
+    });
+    useAuthStore.getState().signIn(mockAccounts.mechanicApproved);
+    await render(<App />);
+    expect(await screen.findByTestId('plan-renew-duty')).toBeTruthy();
+    expect(screen.queryByTestId('online-toggle')).toBeNull();
+    await press('plan-renew-duty');
+    expect(await screen.findByTestId('screen-Subscription')).toBeTruthy();
+    expect(await screen.findByText('Your 30 days start today.')).toBeTruthy();
+    await press('subscription-pay');
+    expect(await screen.findByTestId('screen-SubscriptionSuccess')).toBeTruthy();
+    await press('subscription-done');
+    expect(await screen.findByTestId('online-toggle')).toBeTruthy();
+    expect(await screen.findByText('30 days left')).toBeTruthy();
+  });
 });
 
 describe('mechanic KYC', () => {
   it('walks all 6 steps, submits, and waits for review until approved', async () => {
+    paidAwaitingKyc();
     useAuthStore.getState().signIn({ ...mockAccounts.mechanicPending, kycStatus: 'pending' });
     await render(<App />);
 
@@ -71,6 +140,7 @@ describe('mechanic KYC', () => {
 
   it('asks an email-only mechanic to verify a phone before KYC', async () => {
     resetMockMe({ role: 'mechanic', phone: null, phoneVerifiedAt: null });
+    paidAwaitingKyc();
     useAuthStore.getState().signIn({ ...mockAccounts.mechanicPending, kycStatus: 'pending' });
     await render(<App />);
     await type('kyc-area', 'Vesu');

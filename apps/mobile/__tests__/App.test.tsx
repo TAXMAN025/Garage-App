@@ -7,13 +7,14 @@ import { navigationRef } from '../src/app/navigation/navigationRef';
 import { mockAccounts, type MockAccountKey } from '../src/features/auth/mockAccounts';
 import { useAuthStore } from '../src/features/auth/store';
 import { useBookingStore } from '../src/features/customer/booking/store';
-import { useJobSimulator, useMockSettings } from '../src/mocks';
+import { useJobSimulator, useMockSettings, useMockSubscription } from '../src/mocks';
 
 beforeEach(() => {
   useAuthStore.getState().signOut();
   useBookingStore.getState().reset();
   useJobSimulator.getState().setStatus(JobStatus.Accepted);
   useMockSettings.getState().set({ failRequests: false, emptyLists: false });
+  useMockSubscription.getState().set(null);
 });
 
 async function openDevMenuAndPress(testID: string) {
@@ -43,7 +44,7 @@ describe('auth flow', () => {
 
   it.each([
     ['role-customer', 'screen-CustomerHome'],
-    ['role-mechanic', 'screen-KycInfo'],
+    ['role-mechanic', 'screen-Subscription'], // mechanics buy the plan before KYC
   ])('signup via %s lands on %s', async (role, home) => {
     await render(<App />);
     await press('onboarding-skip', 3000); // after the 1.2 s splash
@@ -77,7 +78,7 @@ describe('dev menu', () => {
       kycStatus: 'pending',
     });
     await render(<App />);
-    expect(await screen.findByTestId('screen-KycInfo')).toBeTruthy();
+    expect(await screen.findByTestId('screen-Subscription')).toBeTruthy();
     await press('kyc-leave');
     expect(await screen.findByTestId('kyc-cancel-signup')).toBeTruthy();
     await press('kyc-logout-later');
@@ -177,18 +178,22 @@ describe('every screen is reachable', () => {
     ['mechanicPending', 'mechanicOnboarding'],
   ];
 
-  it.each(roles)('%s: every directory entry opens its screen', async (account, stack) => {
-    if (account) useAuthStore.getState().signIn(mockAccounts[account]);
-    await render(<App />);
-    const entries = directoryFor(stack).flatMap((g) => g.entries);
-    expect(entries.length).toBeGreaterThan(0);
+  it.each(roles)(
+    '%s: every directory entry opens its screen',
+    async (account, stack) => {
+      if (account) useAuthStore.getState().signIn(mockAccounts[account]);
+      await render(<App />);
+      const entries = directoryFor(stack).flatMap((g) => g.entries);
+      expect(entries.length).toBeGreaterThan(0);
 
-    for (const entry of entries) {
-      await act(async () => {
-        (navigationRef.navigate as (to: string, params?: object) => void)(...entry.target);
-      });
-      expect(await screen.findByTestId(`screen-${entry.name}`)).toBeTruthy();
-    }
-    // Walks every screen of a stack; the animated tracking and quote screens need the headroom.
-  }, 20000);
+      for (const entry of entries) {
+        await act(async () => {
+          (navigationRef.navigate as (to: string, params?: object) => void)(...entry.target);
+        });
+        expect(await screen.findByTestId(`screen-${entry.name}`)).toBeTruthy();
+      }
+      // Walks every screen of a stack; the animated tracking and quote screens need the headroom.
+    },
+    20000,
+  );
 });

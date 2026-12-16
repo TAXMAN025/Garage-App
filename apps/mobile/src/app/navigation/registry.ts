@@ -241,6 +241,16 @@ export const customerScreens: Registry<Omit<CustomerStackParamList, 'CustomerTab
 // ── Mechanic onboarding (KYC not approved) ───────────────────────────────────
 
 export const mechanicOnboardingScreens: Registry<MechanicOnboardingParamList> = {
+  Subscription: {
+    title: 'Your plan',
+    description: 'Buy Garage Pro, ₹799/month, before KYC. 30 days start at approval.',
+    links: [{ label: 'Pay ₹799', to: 'SubscriptionSuccess', variant: 'primary' }],
+  },
+  SubscriptionSuccess: {
+    title: 'Payment successful',
+    description: 'Paid; next is KYC.',
+    links: [{ label: 'Continue to KYC', to: 'KycInfo', variant: 'primary' }],
+  },
   KycInfo: {
     title: 'Your details',
     description: 'KYC 1 of 6: name, photo, home area.',
@@ -312,6 +322,14 @@ export const mechanicTabs: Registry<MechanicTabParamList> = {
 };
 
 export const mechanicScreens: Registry<Omit<MechanicStackParamList, 'MechanicTabs'>> = {
+  Subscription: {
+    title: 'Your plan',
+    description: 'Renew Garage Pro (last 7 days) or buy again after it ended.',
+  },
+  SubscriptionSuccess: {
+    title: 'Payment successful',
+    description: 'Renewed; shows the new end date.',
+  },
   GoOnline: {
     title: 'Before you go online',
     description: 'Location, notifications and full-screen offers, each explained.',

@@ -19,6 +19,7 @@ import { PrismaService } from '../../database/prisma.service.js';
 import type { Prisma } from '../../generated/prisma/client.js';
 import { STORAGE, type StorageService } from '../storage/storage.service.js';
 import { AuditService } from './audit.service.js';
+import { activateOnKycApproval } from '../subscriptions/subscription-store.js';
 
 const VT = { two_w: '2W', four_w: '4W', commercial: 'commercial' } as const;
 type Status = AdminMechanicRow['status'];
@@ -183,10 +184,14 @@ export class AdminPeopleService {
         );
       const kycStatus = anyRejected ? 'rejected' : allApproved ? 'approved' : 'submitted';
 
+      const now = new Date();
       await tx.mechanicProfile.update({
         where: { userId: mechanicId },
-        data: { kycStatus, kycReviewedAt: new Date(), kycReviewedById: adminId },
+        data: { kycStatus, kycReviewedAt: now, kycReviewedById: adminId },
       });
+      // A subscription paid before review starts its 30 days now.
+      const subscriptionStarted =
+        kycStatus === 'approved' && (await activateOnKycApproval(tx, mechanicId, now));
       await this.audit.record(tx, {
         adminId,
         action: 'kyc.decide',
@@ -195,6 +200,7 @@ export class AdminPeopleService {
         before,
         after: {
           kycStatus,
+          subscriptionStarted,
           documents: after.map((d) => ({ id: d.id, status: d.status, reason: d.rejectionReason })),
         },
       });

@@ -46,7 +46,11 @@ export class AvailabilityService {
     if (input.online) {
       const p = await this.prisma.mechanicProfile.findUnique({
         where: { userId: mechanicId },
-        select: { kycStatus: true, user: { select: { status: true } } },
+        select: {
+          kycStatus: true,
+          subscriptionActiveUntil: true,
+          user: { select: { status: true } },
+        },
       });
       if (!p || p.kycStatus !== 'approved')
         throw new ForbiddenException({
@@ -55,6 +59,11 @@ export class AvailabilityService {
         });
       if (p.user.status !== 'active')
         throw new ForbiddenException({ message: 'Your account is not active', code: 'blocked' });
+      if (!p.subscriptionActiveUntil || p.subscriptionActiveUntil.getTime() <= this.clock.now())
+        throw new ForbiddenException({
+          message: 'Your plan has ended. Renew for ₹799 to go online.',
+          code: 'subscription_inactive',
+        });
       await this.prisma.mechanicProfile.update({
         where: { userId: mechanicId },
         data: { isOnline: true },
